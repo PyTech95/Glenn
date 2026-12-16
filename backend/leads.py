@@ -8,6 +8,7 @@ from db import db, now
 from models import LeadInput, LeadUpdate
 from auth import admin, rate_limit
 from email_guard import _assert_safe_email
+from origins import primary_origin
 
 router=APIRouter(prefix='/api')
 EMAIL_BASE_URL='https://integrations.emergentagent.com'
@@ -17,7 +18,7 @@ async def notify(lead_id):
     status='not_configured'
     if settings.get('email_notifications') and settings.get('admin_email'):
         subject='Glenntek — novo pedido de orçamento'
-        html=f'<table role="presentation" width="100%"><tr><td style="padding:24px;font-family:Arial,sans-serif"><h2>Novo pedido de orçamento</h2><p>Foi recebido um novo pedido no website Glenntek.</p><p>Referência: {escape(lead_id[:8].upper())}</p><p><a href="{escape(os.environ["FRONTEND_ORIGIN"])}/admin/leads">Consultar o pedido no painel Glenntek</a></p><p style="font-size:12px;color:#666">Enviado por Glenntek. Não responda a este email com palavras-passe ou dados de pagamento.</p></td></tr></table>'
+        html=f'<table role="presentation" width="100%"><tr><td style="padding:24px;font-family:Arial,sans-serif"><h2>Novo pedido de orçamento</h2><p>Foi recebido um novo pedido no website Glenntek.</p><p>Referência: {escape(lead_id[:8].upper())}</p><p><a href="{escape(primary_origin())}/admin/leads">Consultar o pedido no painel Glenntek</a></p><p style="font-size:12px;color:#666">Enviado por Glenntek. Não responda a este email com palavras-passe ou dados de pagamento.</p></td></tr></table>'
         try:
             _assert_safe_email(subject,html)
             async with httpx.AsyncClient(timeout=25) as client:

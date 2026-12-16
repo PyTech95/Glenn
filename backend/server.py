@@ -9,6 +9,7 @@ from auth import router as auth_router
 from leads import router as leads_router
 from cms import router as cms_router
 from seo import router as seo_router
+from origins import allowed_origins
 
 logging.basicConfig(level=logging.INFO)
 
@@ -19,7 +20,7 @@ async def lifespan(app):
     client.close()
 
 app=FastAPI(title='Glenntek',docs_url=None,redoc_url=None,lifespan=lifespan)
-app.add_middleware(CORSMiddleware,allow_origins=[os.environ['FRONTEND_ORIGIN']],allow_credentials=True,allow_methods=['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allow_headers=['Content-Type','X-CSRF-Token'])
+app.add_middleware(CORSMiddleware,allow_origins=allowed_origins(),allow_credentials=True,allow_methods=['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allow_headers=['Content-Type','X-CSRF-Token'])
 
 @app.middleware('http')
 async def security_headers(request:Request,call_next):

@@ -17,3 +17,22 @@
  .hero-caption{bottom:36px}
 }
 @media(min-width:1600px){.hero-inner{min-height:520px}.hero-copy h1{font-size:49px}}
+/* Data services: transfer, virus removal, recovery. */
+.data-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:17px}
+.data-card{display:flex;flex-direction:column;align-items:flex-start;padding:28px;background:#fff;border:1px solid var(--line);border-radius:6px;transition:transform .2s,border-color .2s}
+.data-card:hover{transform:translateY(-3px);border-color:#9cc6bd}
+.data-card .repair-icon{width:48px;height:48px}
+.data-card h3{font-size:17px;font-weight:700;margin-top:20px}
+.data-card p{font-size:13px;line-height:1.75;color:var(--muted);margin:9px 0 22px}
+.data-card .text-link{margin-top:auto}
+.after-data{border-top:1px solid var(--line)}
+/* Tablets: the full menu does not fit beside the logo, so use the menu button. */
+@media(min-width:768px) and (max-width:1000px){
+ .mobile-toggle{display:flex;background:none;border:0;padding:8px;color:var(--ink)}
+ .main-nav{position:absolute;top:82px;left:0;right:0;display:none;background:#fff;padding:12px 32px 22px;border-bottom:1px solid var(--line);box-shadow:0 12px 20px #18331c10}
+ .main-nav.is-open{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
+ .main-nav>a,.main-nav>a:nth-child(5),.main-nav>a:nth-child(7){display:flex;justify-content:space-between;padding:15px 4px;font-size:14px;border-bottom:1px solid #f0f3f0}
+ .data-card{padding:22px}
+}
+@media(max-width:767px){.data-grid{grid-template-columns:1fr;gap:12px}.data-card{padding:22px}.data-card h3{margin-top:16px;font-size:16px}.data-card p{margin-bottom:16px}}
+@media(min-width:768px){.service-hero-image{-webkit-mask-image:linear-gradient(90deg,transparent,#000 38%);mask-image:linear-gradient(90deg,transparent,#000 38%)}}

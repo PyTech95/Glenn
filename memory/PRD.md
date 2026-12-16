@@ -43,3 +43,9 @@ GlennTek — a bilingual (PT default, /en English) Portuguese device-repair busi
 
 ## Next tasks
 - None outstanding. App is deployed and functional.
+
+## Update (2026-12)
+- API now accepts the site address with and without `www.` (`backend/origins.py`). `FRONTEND_ORIGIN` may also list several addresses separated by commas. Before this, only one exact address could load the site.
+- `frontend/server.js` opens the app when the backend is slow or restarting, instead of answering "Not found". The site also retries loading its data before showing the error page.
+- Tablets (768-1000px) use the menu button; the full menu overlapped the logo.
+- New services: data transfer, virus removal, data recovery. Section on the home page and on /reparacoes, one page each in PT and EN, footer links, new options in the quote form. Starting text is in `backend/data_services.py`, added once at startup (marker `data-services-v1`), also on existing databases. Edit the live text in the admin panel.
