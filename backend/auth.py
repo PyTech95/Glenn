@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, Depends
 from pydantic import BaseModel, EmailStr, Field
 from pymongo.errors import DuplicateKeyError
 from db import db, now
+from origins import allowed_origins
 
 router=APIRouter(prefix='/api/auth')
 
@@ -17,9 +18,9 @@ async def rate_limit(request, scope, limit=10, seconds=900):
 
 def check_origin(request):
     origin=request.headers.get('origin')
-    if origin != os.environ['FRONTEND_ORIGIN']:
+    if origin not in allowed_origins():
         import logging
-        logging.warning('Origin rejection: actual=%r expected=%r host=%r forwarded_host=%r',origin,os.environ['FRONTEND_ORIGIN'],request.headers.get('host'),request.headers.get('x-forwarded-host'))
+        logging.warning('Origin rejection: actual=%r expected=%r host=%r forwarded_host=%r',origin,allowed_origins(),request.headers.get('host'),request.headers.get('x-forwarded-host'))
         raise HTTPException(403,'Origem do pedido não autorizada')
 
 async def admin(request:Request):

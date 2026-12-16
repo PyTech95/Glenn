@@ -1,6 +1,7 @@
 import uuid
 from db import db, now
 from models import SettingsInput
+from data_services import DATA_SERVICES
 
 DISTRICTS = ['Aveiro','Beja','Braga','Bragança','Castelo Branco','Coimbra','Évora','Faro','Guarda','Leiria','Lisboa','Portalegre','Porto','Santarém','Setúbal','Viana do Castelo','Vila Real','Viseu','Açores','Madeira']
 DEVICES = [
@@ -21,6 +22,14 @@ FAQ = [
 async def add_page(doc):
     await db.pages.update_one({'slug':doc['slug']}, {'$setOnInsert':{'id':str(uuid.uuid4()),'created_at':now(),'updated_at':now(),'status':'draft','noindex':True,'verified':False,'faqs':[],**doc}}, upsert=True)
 
+async def seed_data_services():
+    # Runs once, also on databases that were seeded before these pages existed.
+    if await db.meta.find_one({'id':'data-services-v1'}):
+        return
+    for page in DATA_SERVICES:
+        await add_page(dict(page))
+    await db.meta.update_one({'id':'data-services-v1'},{'$set':{'completed_at':now()}},upsert=True)
+
 async def seed():
     await db.pages.create_index('slug', unique=True)
     await db.pages.create_index('id', unique=True)
@@ -31,6 +40,7 @@ async def seed():
     await db.rate_limits.create_index('expires', expireAfterSeconds=0)
     await db.settings.update_one({'id':'business'}, {'$setOnInsert':{'id':'business',**SettingsInput().model_dump()}}, upsert=True)
     if await db.meta.find_one({'id':'seed-v1'}):
+        await seed_data_services()
         return
     for slug, name, en, tagline, tagline_en, intro, intro_en in DEVICES:
         await add_page({'slug':f'reparacao-{slug}','kind':'service','title':f'Reparação de {name}','title_en':f'{en} repair','status':'published','device':name,'service':name,'intro':intro,'intro_en':intro_en,'category':tagline,'content':f'Antes de reparar o seu {name}\n\nAnote quando o problema começou e se houve uma queda, contacto com líquidos ou uma atualização recente. Estes detalhes ajudam a distinguir um problema físico de uma falha de software. Se o equipamento ainda liga, guarde os ficheiros importantes numa cópia de segurança.\n\nUma avaliação ajustada ao equipamento\n\nA referência exata do modelo permite confirmar a compatibilidade das peças e a possibilidade de intervenção. Informe também se o equipamento já foi reparado. O preço, o prazo, a disponibilidade e as condições aplicáveis são confirmados individualmente antes da reparação.\n\nUma decisão informada\n\nCompare o custo da intervenção com o estado geral e a utilização que pretende dar ao dispositivo. Se não souber a origem da avaria, descreva apenas os sintomas. Não é necessário escolher uma peça ou um diagnóstico antes de falar connosco.','content_en':f'Before repairing your {en}\n\nNote when the problem started and whether there was a drop, liquid contact or a recent update. This helps distinguish hardware faults from software issues. If the device still starts, back up important files.\n\nAn assessment for your device\n\nThe exact model helps confirm parts compatibility and repair availability. Mention any previous repairs. Price, timing, availability and applicable conditions are confirmed individually before work begins.\n\nAn informed decision\n\nCompare the repair cost with the overall condition of the device and your intended use. If you do not know the cause, simply describe the symptoms. You do not need to diagnose it before contacting us.','faqs':FAQ,'image':'/images/repair-hero.webp'})
@@ -57,3 +67,4 @@ async def seed():
     for channel in ['google','meta']:
         await add_page({'slug':f'campanhas/{channel}-reparacao','kind':'campaign','title':'O seu dispositivo merece uma segunda vida.','title_en':'Your device deserves a second life.','intro':'Conte-nos o problema. Peça uma avaliação e conheça as opções para o seu equipamento.','intro_en':'Tell us the problem. Request an assessment and explore options for your device.','campaign_type':channel,'content':'Um pedido, uma conversa, uma decisão informada. Indique o modelo e os sintomas. A disponibilidade, o orçamento e o prazo são confirmados individualmente.','content_en':'One enquiry, one conversation, an informed decision. Share the model and symptoms. Availability, price and timing are confirmed individually.','faqs':FAQ[:2]})
     await db.meta.update_one({'id':'seed-v1'},{'$set':{'completed_at':now()}},upsert=True)
+    await seed_data_services()

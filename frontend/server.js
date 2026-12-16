@@ -9,7 +9,13 @@ const types={'.js':'application/javascript','.css':'text/css','.webp':'image/web
 http.createServer((req,res)=>middleware(req,res,()=>{
   let pathname;try{pathname=decodeURIComponent(req.url.split('?')[0]);}catch{res.statusCode=400;return res.end('Invalid URL');}
   const file=path.resolve(build,'.'+pathname);
-  if(!file.startsWith(build+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.statusCode=404;return res.end('Not found');}
+  if(file!==build&&!file.startsWith(build+path.sep)){res.statusCode=404;return res.end('Not found');}
+  if(!fs.existsSync(file)||!fs.statSync(file).isFile()){
+    // Page addresses have no extension. If the backend is slow or restarting, still open the app.
+    if(path.extname(pathname)||pathname.startsWith('/api/')||pathname.startsWith('/static/')){res.statusCode=404;return res.end('Not found');}
+    res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-cache');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');
+    return fs.createReadStream(path.join(build,'index.html')).pipe(res);
+  }
   res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cache-Control',pathname.startsWith('/static/')?'public, max-age=31536000, immutable':'public, max-age=3600');

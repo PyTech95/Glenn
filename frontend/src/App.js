@@ -17,7 +17,7 @@ const AdminApp=lazy(()=>import('./admin/AdminApp'));
 const Loading=()=> <div className="page-loading" data-testid="page-loading"><Loader2 size={28} className="spin"/></div>;
 function Site(){
  const location=useLocation();const lang=location.pathname==='/en'||location.pathname.startsWith('/en/')?'en':'pt';const [site,setSite]=useState(null);const [error,setError]=useState(false);const isAdmin=location.pathname.startsWith('/admin');const campaign=location.pathname.includes('/campanhas/');
- useEffect(()=>{const load=()=>api.get('/site').then(r=>setSite(r.data)).catch(()=>setError(true));load();window.addEventListener('site-updated',load);return()=>window.removeEventListener('site-updated',load)},[]);
+ useEffect(()=>{let active=true,timer;const load=(tries=3)=>api.get('/site',{timeout:20000}).then(r=>{if(active){setSite(r.data);setError(false)}}).catch(()=>{if(!active)return;if(tries>1)timer=setTimeout(()=>load(tries-1),2000);else setError(true)});const refresh=()=>load();load();window.addEventListener('site-updated',refresh);return()=>{active=false;clearTimeout(timer);window.removeEventListener('site-updated',refresh)}},[]);
  useEffect(()=>{window.scrollTo(0,0);saveCampaign()},[location.pathname,location.search]);
  if(error&&!site)return <div className="error-page"><h1 data-testid="site-load-error">Glenntek</h1><p>Não foi possível carregar o website. / Unable to load the website.</p><button className="btn btn-primary" data-testid="site-retry" onClick={()=>window.location.reload()}>Tentar novamente / Retry</button></div>;
  if(!site)return <Loading/>;
