@@ -113,6 +113,7 @@ class SettingsInput(BaseModel):
     ads_conversion_label: str = Field(default='', max_length=100, pattern=r'^[a-zA-Z0-9_-]*$')
     meta_pixel_id: str = Field(default='', pattern=r'^\d*$')
     search_console: str = Field(default='', max_length=200, pattern=r'^[a-zA-Z0-9_-]*$')
+    bing_verification: str = Field(default='', max_length=100, pattern=r'^[a-zA-Z0-9]*$')
     google_reviews_url: str = Field(default='', max_length=500)
     privacy_contact: EmailStr | None = None
     retention_months: int = Field(default=12, ge=1, le=120)

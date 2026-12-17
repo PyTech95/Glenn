@@ -4,13 +4,13 @@ import { ArrowUpRight, ArrowRight, Menu, X, ChevronDown, Globe2, Recycle, Shield
 import { useSite, useText, localPath } from '../lib/context';
 import { ContactActions } from './ContactActions';
 
-export const Logo=({footer=false})=><span className={`logo ${footer?'logo-light':''}`}><img className="logo-mark" src={footer?'/images/logo-mark-light.png':'/images/logo-mark.png'} alt="Glenntek"/><span className="logo-word">Glenntek</span></span>;
+export const Logo=({footer=false})=><span className={`logo ${footer?'logo-light':''}`}><img className="logo-mark" src={footer?'/images/logo-mark-light-small.png':'/images/logo-mark-small.png'} width="138" height="144" alt=""/><span className="logo-word">Glenntek</span></span>;
 export const Header=()=>{
  const [open,setOpen]=useState(false);const {lang,pages}=useSite();const t=useText();const location=useLocation();
  const currentPage=pages.find(p=>'/'+p.slug===location.pathname.replace(/^\/en/,'').replace(/\/$/,''));
  const context=Object.fromEntries(['service','device','brand','model','district','municipality'].map(k=>[k,currentPage?.[k]||'']));
  const links=[['/reparacoes','Reparações','Repairs'],['/marcas','Marcas','Brands'],['/localizacoes','Localizações','Locations'],['/como-funciona','Como funciona','How it works'],['/sobre-nos','Sobre nós','About us'],['/blog','Blog','Blog'],['/contactos','Contactos','Contact']];
- const otherPath=lang==='en'?(location.pathname.replace(/^\/en/,'')||'/'):'/en'+(location.pathname==='/'?'/':location.pathname);
+ const otherPath=lang==='en'?localPath(location.pathname.replace(/^\/en/,'')||'/','pt'):localPath(location.pathname,'en');
  return <><div className="utility-bar"><div className="container utility-inner"><span data-testid="utility-message"><Recycle size={13}/>{t('Mais vida para a sua tecnologia. Menos desperdício.','More life for your technology. Less waste.')}</span><span className="utility-right" data-testid="utility-region">{t('Tecnologia com uma segunda oportunidade.','Technology with a second chance.')}<span className="portugal-mark"/>Portugal</span></div></div>
  <header className="site-header"><div className="container header-inner"><Link data-testid="header-logo" aria-label="Glenntek início" to={localPath('/',lang)} onClick={()=>setOpen(false)}><Logo/></Link><nav className={open?'main-nav is-open':'main-nav'} aria-label={t('Navegação principal','Main navigation')}>{links.map(([path,pt,en],i)=><NavLink key={path} to={localPath(path,lang)} data-testid={`nav-${path.slice(1)}`} onClick={()=>setOpen(false)}>{t(pt,en)}{i<3&&<ChevronDown size={11}/>}</NavLink>)}</nav><div className="header-actions"><Link className="language-link" data-testid="language-toggle" to={otherPath} aria-label={lang==='pt'?'Switch to English':'Mudar para Português'}><Globe2 size={15}/>{lang==='pt'?'EN':'PT'}</Link><ContactActions id="header" compact context={context}/><button className="mobile-toggle" data-testid="mobile-menu-toggle" aria-label="Menu" onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button></div></div></header></>
 };

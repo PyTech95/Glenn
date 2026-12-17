@@ -2,6 +2,10 @@ import uuid
 from db import db, now
 from models import SettingsInput
 from data_services import DATA_SERVICES
+from blog_articles_1 import ARTICLES_1
+from blog_articles_2 import ARTICLES_2
+from service_seo import SERVICE_SEO, BLOG_SEO
+from site_ids import SITE_IDS
 
 DISTRICTS = ['Aveiro','Beja','Braga','Bragança','Castelo Branco','Coimbra','Évora','Faro','Guarda','Leiria','Lisboa','Portalegre','Porto','Santarém','Setúbal','Viana do Castelo','Vila Real','Viseu','Açores','Madeira']
 DEVICES = [
@@ -19,6 +23,16 @@ FAQ = [
  {'q':'Devo fazer uma cópia de segurança?','a':'Sempre que possível, faça uma cópia de segurança antes de entregar o equipamento. Não partilhe palavras-passe, códigos de desbloqueio ou dados bancários no formulário.','q_en':'Should I back up my data?','a_en':'Whenever possible, back up your device before handing it over. Do not share passwords, unlock codes or banking details in the enquiry form.'},
  {'q':'Como confirmo o atendimento na minha zona?','a':'Indique a cidade ou o código postal no pedido. A equipa confirma a cobertura e a forma de atendimento; a presença de uma cidade no formulário não significa que exista uma loja nessa localização.','q_en':'How do I check availability in my area?','a_en':'Include your city or postcode. The team will confirm coverage and service arrangements. A city in the form does not imply a physical store there.'}]
 
+REPAIRS = [('ecra','Ecrã','Screen','O vidro está partido, o toque falha ou surgiram linhas na imagem? Evite pressionar o ecrã e indique se o telefone ainda responde.'),('bateria','Bateria','Battery','A autonomia diminuiu ou o iPhone desliga-se inesperadamente? Indique a saúde da bateria, quando disponível. Se existir inchaço, pare de utilizar e carregar o equipamento.'),('camera','Câmara','Camera','Fotografias desfocadas, imagem preta ou vibração ao focar podem ter causas diferentes. Diga-nos se o problema afeta a câmara frontal, traseira ou ambas.'),('conector-carga','Conector de carga','Charging port','Antes de atribuir a falha ao conector, experimente um cabo e carregador compatíveis em bom estado. Não introduza objetos metálicos na porta.'),('danos-agua','Danos por líquidos','Liquid damage','Desligue o equipamento, não o carregue e evite arroz ou fontes de calor. Informe qual o líquido e há quanto tempo ocorreu o contacto.')]
+REPAIR_TEXT = '\n\nIndique o modelo exato do seu iPhone e se já foi sujeito a intervenções. A possibilidade de reparação, peças, orçamento e prazo dependem de uma avaliação. Faça uma cópia de segurança se for seguro utilizar o equipamento. Nunca partilhe palavras-passe neste pedido.'
+REPAIR_TEXT_EN = 'Include your exact iPhone model and any previous repair history. Repair availability, parts, price and timing depend on assessment. Back up your data if it is safe to use the device. Never share passwords in the enquiry.'
+
+def device_text(name):
+    return f'Antes de reparar o seu {name}\n\nAnote quando o problema começou e se houve uma queda, contacto com líquidos ou uma atualização recente. Estes detalhes ajudam a distinguir um problema físico de uma falha de software. Se o equipamento ainda liga, guarde os ficheiros importantes numa cópia de segurança.\n\nUma avaliação ajustada ao equipamento\n\nA referência exata do modelo permite confirmar a compatibilidade das peças e a possibilidade de intervenção. Informe também se o equipamento já foi reparado. O preço, o prazo, a disponibilidade e as condições aplicáveis são confirmados individualmente antes da reparação.\n\nUma decisão informada\n\nCompare o custo da intervenção com o estado geral e a utilização que pretende dar ao dispositivo. Se não souber a origem da avaria, descreva apenas os sintomas. Não é necessário escolher uma peça ou um diagnóstico antes de falar connosco.'
+
+def device_text_en(en):
+    return f'Before repairing your {en}\n\nNote when the problem started and whether there was a drop, liquid contact or a recent update. This helps distinguish hardware faults from software issues. If the device still starts, back up important files.\n\nAn assessment for your device\n\nThe exact model helps confirm parts compatibility and repair availability. Mention any previous repairs. Price, timing, availability and applicable conditions are confirmed individually before work begins.\n\nAn informed decision\n\nCompare the repair cost with the overall condition of the device and your intended use. If you do not know the cause, simply describe the symptoms. You do not need to diagnose it before contacting us.'
+
 async def add_page(doc):
     await db.pages.update_one({'slug':doc['slug']}, {'$setOnInsert':{'id':str(uuid.uuid4()),'created_at':now(),'updated_at':now(),'status':'draft','noindex':True,'verified':False,'faqs':[],**doc}}, upsert=True)
 
@@ -30,6 +44,45 @@ async def seed_data_services():
         await add_page(dict(page))
     await db.meta.update_one({'id':'data-services-v1'},{'$set':{'completed_at':now()}},upsert=True)
 
+REPAIR_TITLES = {'ecra':'Reparação do ecrã do iPhone','bateria':'Substituição da bateria do iPhone','camera':'Reparação da câmara do iPhone','conector-carga':'Reparação do conector de carga do iPhone','danos-agua':'Reparação de iPhone com danos por água'}
+
+async def seed_blog():
+    if await db.meta.find_one({'id':'blog-2026-12'}):
+        return
+    for article in ARTICLES_1+ARTICLES_2:
+        page={k:v for k,v in article.items() if k!='date'}
+        await add_page({**page,'kind':'blog','status':'published','noindex':False,'verified':True,'created_at':article['date']+'T09:00:00+00:00'})
+    await db.meta.update_one({'id':'blog-2026-12'},{'$set':{'completed_at':now()}},upsert=True)
+
+async def apply_seo():
+    """Opens the service pages to search engines, with their own titles and texts. Keeps any text edited by the team."""
+    if not await db.meta.find_one({'id':'seo-v1'}):
+        original={f'reparacao-{slug}':(device_text(name),device_text_en(en)) for slug,name,en,*_ in DEVICES}
+        original.update({f'reparacao-iphone/{slug}':(intro+REPAIR_TEXT,REPAIR_TEXT_EN) for slug,name,en,intro in REPAIRS})
+        for slug,seo in {**SERVICE_SEO,**BLOG_SEO}.items():
+            page=await db.pages.find_one({'slug':slug})
+            if not page:
+                continue
+            change={k:seo[k] for k in ('seo_title','seo_title_en','seo_description','seo_description_en') if not page.get(k)}
+            change['noindex']=False
+            for key,name,*_ in REPAIRS:
+                if slug=='reparacao-iphone/'+key and page.get('title')==f'iPhone: {name.lower()}':
+                    change['title']=REPAIR_TITLES[key]
+            for key,old in zip(('content','content_en'),original.get(slug,(None,None))):
+                if seo[key] and page.get(key)==old:
+                    change[key]=seo[key]
+            await db.pages.update_one({'slug':slug},{'$set':{**change,'updated_at':now()}})
+        await db.meta.update_one({'id':'seo-v1'},{'$set':{'completed_at':now()}},upsert=True)
+    settings=await db.settings.find_one({'id':'business'}) or {}
+    codes={k:v for k,v in SITE_IDS.items() if v and not settings.get(k) and k not in settings.get('codes_applied',[])}
+    if codes:
+        await db.settings.update_one({'id':'business'},{'$set':{**codes,'codes_applied':settings.get('codes_applied',[])+list(codes)}})
+
+async def seed_updates():
+    await seed_data_services()
+    await seed_blog()
+    await apply_seo()
+
 async def seed():
     await db.pages.create_index('slug', unique=True)
     await db.pages.create_index('id', unique=True)
@@ -40,13 +93,12 @@ async def seed():
     await db.rate_limits.create_index('expires', expireAfterSeconds=0)
     await db.settings.update_one({'id':'business'}, {'$setOnInsert':{'id':'business',**SettingsInput().model_dump()}}, upsert=True)
     if await db.meta.find_one({'id':'seed-v1'}):
-        await seed_data_services()
+        await seed_updates()
         return
     for slug, name, en, tagline, tagline_en, intro, intro_en in DEVICES:
-        await add_page({'slug':f'reparacao-{slug}','kind':'service','title':f'Reparação de {name}','title_en':f'{en} repair','status':'published','device':name,'service':name,'intro':intro,'intro_en':intro_en,'category':tagline,'content':f'Antes de reparar o seu {name}\n\nAnote quando o problema começou e se houve uma queda, contacto com líquidos ou uma atualização recente. Estes detalhes ajudam a distinguir um problema físico de uma falha de software. Se o equipamento ainda liga, guarde os ficheiros importantes numa cópia de segurança.\n\nUma avaliação ajustada ao equipamento\n\nA referência exata do modelo permite confirmar a compatibilidade das peças e a possibilidade de intervenção. Informe também se o equipamento já foi reparado. O preço, o prazo, a disponibilidade e as condições aplicáveis são confirmados individualmente antes da reparação.\n\nUma decisão informada\n\nCompare o custo da intervenção com o estado geral e a utilização que pretende dar ao dispositivo. Se não souber a origem da avaria, descreva apenas os sintomas. Não é necessário escolher uma peça ou um diagnóstico antes de falar connosco.','content_en':f'Before repairing your {en}\n\nNote when the problem started and whether there was a drop, liquid contact or a recent update. This helps distinguish hardware faults from software issues. If the device still starts, back up important files.\n\nAn assessment for your device\n\nThe exact model helps confirm parts compatibility and repair availability. Mention any previous repairs. Price, timing, availability and applicable conditions are confirmed individually before work begins.\n\nAn informed decision\n\nCompare the repair cost with the overall condition of the device and your intended use. If you do not know the cause, simply describe the symptoms. You do not need to diagnose it before contacting us.','faqs':FAQ,'image':'/images/repair-hero.webp'})
-    repairs=[('ecra','Ecrã','Screen','O vidro está partido, o toque falha ou surgiram linhas na imagem? Evite pressionar o ecrã e indique se o telefone ainda responde.'),('bateria','Bateria','Battery','A autonomia diminuiu ou o iPhone desliga-se inesperadamente? Indique a saúde da bateria, quando disponível. Se existir inchaço, pare de utilizar e carregar o equipamento.'),('camera','Câmara','Camera','Fotografias desfocadas, imagem preta ou vibração ao focar podem ter causas diferentes. Diga-nos se o problema afeta a câmara frontal, traseira ou ambas.'),('conector-carga','Conector de carga','Charging port','Antes de atribuir a falha ao conector, experimente um cabo e carregador compatíveis em bom estado. Não introduza objetos metálicos na porta.'),('danos-agua','Danos por líquidos','Liquid damage','Desligue o equipamento, não o carregue e evite arroz ou fontes de calor. Informe qual o líquido e há quanto tempo ocorreu o contacto.')]
-    for slug,name,en,intro in repairs:
-        await add_page({'slug':f'reparacao-iphone/{slug}','kind':'repair','title':f'iPhone: {name.lower()}','title_en':f'iPhone {en.lower()} repair','status':'published','service':name,'device':'iPhone','intro':intro,'intro_en':f'Request an assessment for your iPhone {en.lower()}. Tell us the model, symptoms and when the issue started.','content':intro+'\n\nIndique o modelo exato do seu iPhone e se já foi sujeito a intervenções. A possibilidade de reparação, peças, orçamento e prazo dependem de uma avaliação. Faça uma cópia de segurança se for seguro utilizar o equipamento. Nunca partilhe palavras-passe neste pedido.','content_en':'Include your exact iPhone model and any previous repair history. Repair availability, parts, price and timing depend on assessment. Back up your data if it is safe to use the device. Never share passwords in the enquiry.','faqs':FAQ[:3]})
+        await add_page({'slug':f'reparacao-{slug}','kind':'service','title':f'Reparação de {name}','title_en':f'{en} repair','status':'published','device':name,'service':name,'intro':intro,'intro_en':intro_en,'category':tagline,'content':device_text(name),'content_en':device_text_en(en),'faqs':FAQ,'image':'/images/repair-hero.webp'})
+    for slug,name,en,intro in REPAIRS:
+        await add_page({'slug':f'reparacao-iphone/{slug}','kind':'repair','title':f'iPhone: {name.lower()}','title_en':f'iPhone {en.lower()} repair','status':'published','service':name,'device':'iPhone','intro':intro,'intro_en':f'Request an assessment for your iPhone {en.lower()}. Tell us the model, symptoms and when the issue started.','content':intro+REPAIR_TEXT,'content_en':REPAIR_TEXT_EN,'faqs':FAQ[:3]})
     import unicodedata
     def slugify(text):
         return unicodedata.normalize('NFKD',text).encode('ascii','ignore').decode().lower().replace(' ','-')
@@ -67,4 +119,4 @@ async def seed():
     for channel in ['google','meta']:
         await add_page({'slug':f'campanhas/{channel}-reparacao','kind':'campaign','title':'O seu dispositivo merece uma segunda vida.','title_en':'Your device deserves a second life.','intro':'Conte-nos o problema. Peça uma avaliação e conheça as opções para o seu equipamento.','intro_en':'Tell us the problem. Request an assessment and explore options for your device.','campaign_type':channel,'content':'Um pedido, uma conversa, uma decisão informada. Indique o modelo e os sintomas. A disponibilidade, o orçamento e o prazo são confirmados individualmente.','content_en':'One enquiry, one conversation, an informed decision. Share the model and symptoms. Availability, price and timing are confirmed individually.','faqs':FAQ[:2]})
     await db.meta.update_one({'id':'seed-v1'},{'$set':{'completed_at':now()}},upsert=True)
-    await seed_data_services()
+    await seed_updates()
