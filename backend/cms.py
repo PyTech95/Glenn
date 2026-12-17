@@ -6,7 +6,7 @@ from db import db,now
 from auth import admin
 from models import PageInput,SettingsInput
 from seed import DISTRICTS,FAQ
-from seo import NEEDS_CHECK,indexable
+from seo import NEEDS_CHECK,indexable,reached_directly
 from indexnow import page_urls,submit
 
 router=APIRouter(prefix='/api')
@@ -14,10 +14,11 @@ router=APIRouter(prefix='/api')
 @router.get('/site')
 async def public_site():
     settings=await db.settings.find_one({'id':'business'},{'_id':0,'admin_email':0,'email_notifications':0,'codes_applied':0})
-    pages=await db.pages.find({'status':'published'},{'_id':0,'content':0,'content_en':0,'faqs':0}).sort('created_at',1).to_list(2000)
+    pages=await db.pages.find({'status':'published'},{'_id':0,'content':0,'content_en':0,'faqs':0,'coverage':0,'coverage_en':0,'service_method':0,'service_method_en':0,'postal_prefixes':0}).sort('created_at',1).to_list(2000)
     reviews=await db.pages.find({'status':'published','kind':'review','verified':True},{'_id':0}).to_list(200)
     reviews_by_id={p['id']:p for p in reviews}
-    pages=[reviews_by_id.get(p['id'],p) for p in pages]
+    # There are hundreds of places: visitors reach them through their municipality, so only those pages travel with the site.
+    pages=[reviews_by_id.get(p['id'],p) for p in reached_directly(pages)]
     import os
     faq_pages=await db.pages.find({'kind':'faq','status':'published'},{'_id':0,'faqs':1}).to_list(100)
     global_faqs=[f for p in faq_pages for f in p.get('faqs',[]) if f.get('q') and f.get('a')]
@@ -35,10 +36,13 @@ async def search_locations(q:str=''):
     if len(q)<2:return {'results':[]}
     normalized=unicodedata.normalize('NFKD',q).encode('ascii','ignore').decode().lower()
     candidates=await db.geography.find({},{'_id':0}).to_list(1000)
-    matches=[g for g in candidates if normalized in unicodedata.normalize('NFKD',g['city']).encode('ascii','ignore').decode().lower() or any(q.startswith(prefix) for prefix in g.get('postal_prefixes',[]))]
+    plain=lambda g:unicodedata.normalize('NFKD',g['city']).encode('ascii','ignore').decode().lower()
+    matches=[g for g in candidates if normalized in plain(g) or any(q.startswith(prefix) for prefix in g.get('postal_prefixes',[]))]
+    matches.sort(key=lambda g:(plain(g)!=normalized,not plain(g).startswith(normalized),'/' in g.get('page_slug',''),plain(g)))
     results=[]
     for item in matches[:12]:
-        page=await db.pages.find_one({'status':'published','verified':True,'municipality':item['city'],'kind':{'$in':['municipality','service_area','location','service_location']}},{'_id':0,'slug':1,'kind':1,'physical':1})
+        place={'slug':item['page_slug']} if item.get('page_slug') else {'municipality':item['city'],'kind':{'$in':['municipality','service_area','location','service_location']}}
+        page=await db.pages.find_one({'status':'published','verified':True,**place},{'_id':0,'slug':1,'kind':1,'physical':1})
         results.append({**item,'page':page})
     return {'results':results}
 
@@ -50,7 +54,11 @@ async def get_settings(user=Depends(admin)):
 async def update_settings(body:SettingsInput,user=Depends(admin)):
     if body.google_reviews_url and not body.google_reviews_url.startswith('https://'):
         raise HTTPException(422,'Use um endereço HTTPS para as avaliações')
+    before=await db.settings.find_one({'id':'business'}) or {}
     await db.settings.update_one({'id':'business'},{'$set':body.model_dump(mode='json')})
+    if body.local_index_km!=before.get('local_index_km',25):
+        for condition,hidden in (('$lte',False),('$gt',True)):
+            await db.pages.update_many({'kind':'service_area','distance_km':{condition:body.local_index_km}},{'$set':{'noindex':hidden,'updated_at':now()}})
     return {'ok':True}
 
 @router.get('/admin/pages')

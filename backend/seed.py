@@ -6,6 +6,7 @@ from blog_articles_1 import ARTICLES_1
 from blog_articles_2 import ARTICLES_2
 from service_seo import SERVICE_SEO, BLOG_SEO
 from site_ids import SITE_IDS
+from location_pages import build_pages,build_service_pages
 
 DISTRICTS = ['Aveiro','Beja','Braga','Bragança','Castelo Branco','Coimbra','Évora','Faro','Guarda','Leiria','Lisboa','Portalegre','Porto','Santarém','Setúbal','Viana do Castelo','Vila Real','Viseu','Açores','Madeira']
 DEVICES = [
@@ -54,6 +55,26 @@ async def seed_blog():
         await add_page({**page,'kind':'blog','status':'published','noindex':False,'verified':True,'created_at':article['date']+'T09:00:00+00:00'})
     await db.meta.update_one({'id':'blog-2026-12'},{'$set':{'completed_at':now()}},upsert=True)
 
+async def seed_locations():
+    """Publishes the location pages once. Pages the team has already written or published are left alone."""
+    if await db.meta.find_one({'id':'locations-v1'}):
+        return
+    settings=await db.settings.find_one({'id':'business'}) or {}
+    limit=settings.get('local_index_km',25)
+    for page in build_pages():
+        # The nearest places open to search engines first; the others follow when the limit in the settings is raised.
+        page['noindex']=page['kind']=='service_area' and page['distance_km']>limit
+        draft=await db.pages.find_one({'slug':page['slug']})
+        if draft and draft['status']=='draft' and not draft.get('content') and not draft.get('intro'):
+            await db.pages.update_one({'slug':page['slug']},{'$set':{**page,'created_at':now(),'updated_at':now()}})
+        else:
+            await add_page(page)
+        key={'city':page['place']} if page['kind']=='municipality' else {'page_slug':page['slug']}
+        await db.geography.update_one(key,{'$set':{'city':page['place'],'municipality':page['municipality'],'district':page['district'],'slug':page['slug'],'page_slug':page['slug'],'postal_prefixes':page['postal_prefixes']}},upsert=True)
+    for page in build_service_pages():
+        await add_page(page)
+    await db.meta.update_one({'id':'locations-v1'},{'$set':{'completed_at':now()}},upsert=True)
+
 async def apply_seo():
     """Opens the service pages to search engines, with their own titles and texts. Keeps any text edited by the team."""
     if not await db.meta.find_one({'id':'seo-v1'}):
@@ -81,6 +102,7 @@ async def apply_seo():
 async def seed_updates():
     await seed_data_services()
     await seed_blog()
+    await seed_locations()
     await apply_seo()
 
 async def seed():

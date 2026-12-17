@@ -8,7 +8,7 @@ import { SeoSettings } from './SeoSettings';
 
 export default function SettingsPage(){
  const [form,setForm]=useState(null);const [busy,setBusy]=useState(false);const [error,setError]=useState('');
- useEffect(()=>{api.get('/admin/settings').then(r=>setForm(r.data)).catch(e=>setError(errorText(e)))},[]);
+ useEffect(()=>{api.get('/admin/settings').then(r=>setForm({local_index_km:25,...r.data})).catch(e=>setError(errorText(e)))},[]);
  const set=(k,v)=>setForm(f=>({...f,[k]:v}));
  const field=(k,label,placeholder='',type='text')=>(
   <label className="form-field" key={k}><span>{label}</span><Input data-testid={`settings-${k}`} value={form[k]??''} type={type} placeholder={placeholder} onChange={e=>set(k,type==='number'?Number(e.target.value):e.target.value)}/></label>
@@ -39,7 +39,7 @@ export default function SettingsPage(){
    </section>
    <section className="admin-section">
     <div className="admin-section-title"><h2><BarChart3 size={19}/>Análise e campanhas</h2></div>
-    <div className="settings-grid">{field('ga4_id','Google Analytics 4','G-…')}{field('gtm_id','Google Tag Manager','GTM-…')}{field('ads_id','Google Ads','AW-…')}{field('ads_conversion_label','Etiqueta de conversão Google Ads')}{field('meta_pixel_id','Meta Pixel ID')}{field('search_console','Código de verificação Search Console')}{field('bing_verification','Código de verificação Bing')}</div>
+    <div className="settings-grid">{field('ga4_id','Google Analytics 4','G-…')}{field('gtm_id','Google Tag Manager','GTM-…')}{field('ads_id','Google Ads','AW-…')}{field('ads_conversion_label','Etiqueta de conversão Google Ads')}{field('meta_pixel_id','Meta Pixel ID')}{field('search_console','Código de verificação Search Console')}{field('bing_verification','Código de verificação Bing')}{field('local_index_km','Páginas de localidades abertas ao Google: até quantos km da loja','25','number')}</div><p className="admin-note">As páginas mais distantes continuam no website, mas com noindex. Depois de mudar este valor, execute no servidor: cd frontend &amp;&amp; yarn prerender</p>
     <div className="info-note">Os rastreadores só carregam após consentimento. O Tag Manager exige análise e marketing aceites; configure os seus tags para respeitar o consentimento. Evite instalar o mesmo rastreador diretamente e no Tag Manager.</div>
    </section>
    <SeoSettings value={form.static_seo||{}} onChange={value=>set('static_seo',value)}/>

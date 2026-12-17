@@ -74,12 +74,16 @@ class PageInput(BaseModel):
     municipality: str = Field(default='', max_length=100)
     category: str = Field(default='', max_length=100)
     coverage: str = Field(default='', max_length=3000)
+    coverage_en: str = Field(default='', max_length=3000)
     service_method: str = Field(default='', max_length=1000)
+    service_method_en: str = Field(default='', max_length=1000)
     nearby: list[str] = Field(default_factory=list, max_length=30)
     faqs: list[dict[str,str]] = Field(default_factory=list, max_length=30)
     physical: bool = False
     address: str = Field(default='', max_length=300)
     hours: str = Field(default='', max_length=500)
+    hours_en: str = Field(default='', max_length=500)
+    opening_hours: str = Field(default='', max_length=200, pattern=r'^([A-Z][a-z](-[A-Z][a-z])? \d\d:\d\d-\d\d:\d\d(, )?)*$')
     maps_url: str = Field(default='', max_length=500)
     phone: str = Field(default='', max_length=30)
     image: str = Field(default='', max_length=1000)
@@ -118,6 +122,7 @@ class SettingsInput(BaseModel):
     privacy_contact: EmailStr | None = None
     retention_months: int = Field(default=12, ge=1, le=120)
     email_notifications: bool = False
+    local_index_km: int = Field(default=25, ge=0, le=100)
     static_seo: dict[str, dict[str,str]] = Field(default_factory=dict)
 
     @field_validator('static_seo')
