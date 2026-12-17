@@ -3,13 +3,13 @@ const fs = require('fs');
 const backend = process.env.REACT_APP_BACKEND_URL;
 
 function inject(template, data) {
- return template.replace(/<title>[\s\S]*?<\/title>/i,'').replace(/<meta\s+name="description"[^>]*>/gi,'').replace(/<html lang="[^"]*"/,'<html lang="'+data.meta.lang+'"').replace('</head>',data.head+'</head>').replace('<div id="root"></div>','<div id="root">'+data.body+'</div>');
+ return template.replace(/<title>[\s\S]*?<\/title>/i,'').replace(/<meta\s+name="description"[^>]*>/gi,'').replace(/<html lang="[^"]*"/,'<html lang="'+data.meta.lang+'"').replace('</head>',()=>data.head+'</head>').replace('<div id="root"></div>',()=>'<div id="root">'+data.body+'</div>');
 }
 function seoMiddleware(getTemplate) {
  return async (req,res,next)=>{
   const pathname=req.url.split('?')[0];
   if(req.method!=='GET'||pathname.startsWith('/api/')||pathname.startsWith('/static/')||pathname.startsWith('/__'))return next();
-  const file=pathname.match(/^\/(robots\.txt|sitemap(?:-(?:services|locations|service-locations|blog))?\.xml)$/);
+  const file=pathname.match(/^\/(robots\.txt|llms\.txt|sitemap(?:-(?:services|locations|service-locations|blog))?\.xml)$/);
   try {
    if(file){const r=await fetch(backend+'/api/seo/'+file[1],{signal:AbortSignal.timeout(10000)});res.statusCode=r.status;res.setHeader('Content-Type',file[1].endsWith('.txt')?'text/plain; charset=utf-8':'application/xml; charset=utf-8');return res.end(await r.text());}
    if(path.extname(pathname))return next();

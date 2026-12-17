@@ -1,17 +1,19 @@
 import uuid, re, unicodedata
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 from db import db,now
 from auth import admin
 from models import PageInput,SettingsInput
 from seed import DISTRICTS,FAQ
+from seo import NEEDS_CHECK,indexable
+from indexnow import page_urls,submit
 
 router=APIRouter(prefix='/api')
 
 @router.get('/site')
 async def public_site():
-    settings=await db.settings.find_one({'id':'business'},{'_id':0,'admin_email':0,'email_notifications':0})
+    settings=await db.settings.find_one({'id':'business'},{'_id':0,'admin_email':0,'email_notifications':0,'codes_applied':0})
     pages=await db.pages.find({'status':'published'},{'_id':0,'content':0,'content_en':0,'faqs':0}).sort('created_at',1).to_list(2000)
     reviews=await db.pages.find({'status':'published','kind':'review','verified':True},{'_id':0}).to_list(200)
     reviews_by_id={p['id']:p for p in reviews}
@@ -42,7 +44,7 @@ async def search_locations(q:str=''):
 
 @router.get('/admin/settings')
 async def get_settings(user=Depends(admin)):
-    return await db.settings.find_one({'id':'business'},{'_id':0,'id':0})
+    return await db.settings.find_one({'id':'business'},{'_id':0,'id':0,'codes_applied':0})
 
 @router.put('/admin/settings')
 async def update_settings(body:SettingsInput,user=Depends(admin)):
@@ -70,7 +72,7 @@ async def validate_publication(data,page_id=None):
         raise HTTPException(422,'Confirme os dados e a cobertura antes de publicar este conteúdo.')
     if not data['intro'] and data['kind']!='review':raise HTTPException(422,'Preencha a introdução antes de publicar.')
     if not data['noindex']:
-        if not data['verified']:raise HTTPException(422,'Confirme a informação antes de permitir indexação.')
+        if data['kind'] in NEEDS_CHECK and not data['verified']:raise HTTPException(422,'Confirme a informação antes de permitir indexação.')
         if not data['seo_title'] or not data['seo_description']:raise HTTPException(422,'Preencha o título SEO e a descrição para indexar.')
     if data['physical'] and (data['kind']!='location' or not data['address'] or not data['phone'] or not data['hours']):
         raise HTTPException(422,'Uma loja física precisa de morada, telefone e horário verificados.')
@@ -87,20 +89,22 @@ async def validate_publication(data,page_id=None):
                 raise HTTPException(422,'O conteúdo é demasiado semelhante a outra página local. Acrescente informação específica e útil.')
 
 @router.post('/admin/pages',status_code=201)
-async def create_page(body:PageInput,user=Depends(admin)):
+async def create_page(body:PageInput,background:BackgroundTasks,user=Depends(admin)):
     data=body.model_dump();await validate_publication(data)
     data.update(id=str(uuid.uuid4()),created_at=now(),updated_at=now())
     try:await db.pages.insert_one(dict(data))
     except DuplicateKeyError:raise HTTPException(409,'Já existe uma página com este endereço.')
+    if indexable(data):background.add_task(submit,page_urls(data))
     return data
 
 @router.put('/admin/pages/{page_id}')
-async def update_page(page_id:str,body:PageInput,user=Depends(admin)):
+async def update_page(page_id:str,body:PageInput,background:BackgroundTasks,user=Depends(admin)):
     data=body.model_dump();await validate_publication(data,page_id)
     data['updated_at']=now()
     try:result=await db.pages.update_one({'id':page_id},{'$set':data})
     except DuplicateKeyError:raise HTTPException(409,'Já existe uma página com este endereço.')
     if not result.matched_count:raise HTTPException(404,'Página não encontrada')
+    if indexable(data):background.add_task(submit,page_urls(data))
     return {'ok':True}
 
 @router.delete('/admin/pages/{page_id}')
@@ -114,11 +118,11 @@ class GenerateInput(BaseModel):
     location_id:str
 
 @router.post('/admin/generate',status_code=201)
-async def generate_page(body:GenerateInput,user=Depends(admin)):
+async def generate_page(body:GenerateInput,background:BackgroundTasks,user=Depends(admin)):
     service=await db.pages.find_one({'id':body.service_id,'kind':'service'},{'_id':0})
     location=await db.pages.find_one({'id':body.location_id,'kind':{'$in':['municipality','location','service_area']}},{'_id':0})
     if not service or not location:raise HTTPException(422,'Selecione um serviço e uma localização válidos.')
     city=location.get('municipality') or location['title']
     city_slug=unicodedata.normalize('NFKD',city).encode('ascii','ignore').decode().lower().replace(' ','-')
     page=PageInput(title=f'{service["title"]} em {city}',title_en=f'{service.get("title_en",service["title"])} in {city}',slug=f'{city_slug}/{service["slug"]}',kind='service_location',service=service.get('service',''),device=service.get('device',''),municipality=city,district=location.get('district',''),coverage=location.get('coverage',''),service_method=location.get('service_method',''),nearby=location.get('nearby',[]))
-    return await create_page(page,user)
+    return await create_page(page,background,user)

@@ -25,7 +25,7 @@ export default function SettingsPage(){
    <section className="admin-section">
     <div className="admin-section-title"><h2><Building2 size={19}/>Identidade do negócio</h2></div>
     <div className="settings-grid">{field('business_name','Nome comercial')}{field('legal_name','Nome da entidade legal')}{field('tax_id','NIF')}{field('address','Morada oficial')}{field('business_hours','Horário de funcionamento')}</div>
-    <label className="settings-check"><input data-testid="settings-verified_business" type="checkbox" checked={form.verified_business} onChange={e=>set('verified_business',e.target.checked)}/><span>Confirmei a identidade e os dados reais do negócio.<small>Permite indexar páginas elegíveis. As verificações de cada serviço/localização mantêm-se obrigatórias.</small></span></label>
+    <label className="settings-check"><input data-testid="settings-verified_business" type="checkbox" checked={form.verified_business} onChange={e=>set('verified_business',e.target.checked)}/><span>Confirmei a identidade e os dados reais do negócio.<small>Inclui a morada nos dados para motores de pesquisa. Marcas e localizações continuam a exigir confirmação em cada página.</small></span></label>
    </section>
    <section className="admin-section">
     <div className="admin-section-title"><h2><Phone size={19}/>Contactos do website</h2></div>
@@ -39,7 +39,7 @@ export default function SettingsPage(){
    </section>
    <section className="admin-section">
     <div className="admin-section-title"><h2><BarChart3 size={19}/>Análise e campanhas</h2></div>
-    <div className="settings-grid">{field('ga4_id','Google Analytics 4','G-…')}{field('gtm_id','Google Tag Manager','GTM-…')}{field('ads_id','Google Ads','AW-…')}{field('ads_conversion_label','Etiqueta de conversão Google Ads')}{field('meta_pixel_id','Meta Pixel ID')}{field('search_console','Código de verificação Search Console')}</div>
+    <div className="settings-grid">{field('ga4_id','Google Analytics 4','G-…')}{field('gtm_id','Google Tag Manager','GTM-…')}{field('ads_id','Google Ads','AW-…')}{field('ads_conversion_label','Etiqueta de conversão Google Ads')}{field('meta_pixel_id','Meta Pixel ID')}{field('search_console','Código de verificação Search Console')}{field('bing_verification','Código de verificação Bing')}</div>
     <div className="info-note">Os rastreadores só carregam após consentimento. O Tag Manager exige análise e marketing aceites; configure os seus tags para respeitar o consentimento. Evite instalar o mesmo rastreador diretamente e no Tag Manager.</div>
    </section>
    <SeoSettings value={form.static_seo||{}} onChange={value=>set('static_seo',value)}/>

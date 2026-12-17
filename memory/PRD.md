@@ -49,3 +49,11 @@ GlennTek — a bilingual (PT default, /en English) Portuguese device-repair busi
 - `frontend/server.js` opens the app when the backend is slow or restarting, instead of answering "Not found". The site also retries loading its data before showing the error page.
 - Tablets (768-1000px) use the menu button; the full menu overlapped the logo.
 - New services: data transfer, virus removal, data recovery. Section on the home page and on /reparacoes, one page each in PT and EN, footer links, new options in the quote form. Starting text is in `backend/data_services.py`, added once at startup (marker `data-services-v1`), also on existing databases. Edit the live text in the admin panel.
+
+## Update (2026-12-17): SEO, blog and analytics
+- Live site is https://glenntek.pt (nginx serves `frontend/build`). See DEPLOY.md for the order of steps.
+- `frontend/prerender.js` runs after `yarn build` and writes real HTML for each public page, plus robots.txt, llms.txt and sitemaps. Before this, crawlers without JavaScript saw an empty page and robots.txt/sitemap.xml returned the website.
+- Pages are indexable by their own `noindex` setting. Brand, model and place pages still need "verified". `verified_business` now only adds the street address to the search data.
+- One-time updates at backend start: `blog-2026-12` (15 articles, PT and EN, `backend/blog_articles_*.py`) and `seo-v1` (titles, descriptions and own texts for service pages, `backend/service_seo.py`).
+- Page text format: `## ` headings, `- ` lists, `**bold**`, `[text](/page/)` links.
+- IndexNow tells Bing when a page is published or changed. GA4, Search Console and Bing codes are in `backend/site_ids.py`.

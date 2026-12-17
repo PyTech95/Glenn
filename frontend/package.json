@@ -63,6 +63,8 @@
   "scripts": {
     "start": "craco start",
     "build": "craco build",
+    "postbuild": "node prerender.js",
+    "prerender": "node prerender.js",
     "test": "craco test"
   },
   "browserslist": {
