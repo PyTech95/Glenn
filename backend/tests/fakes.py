@@ -27,6 +27,10 @@ class Collection:
                     return False
                 if '$nin' in want and value in want['$nin']:
                     return False
+                if '$lte' in want and not (value is not None and value <= want['$lte']):
+                    return False
+                if '$gt' in want and not (value is not None and value > want['$gt']):
+                    return False
             elif value != want:
                 return False
         return True
@@ -45,6 +49,11 @@ class Collection:
             doc = {**query, **copy.deepcopy(change.get('$setOnInsert', {}))}
             self.docs.append(doc)
         doc.update(copy.deepcopy(change.get('$set', {})))
+
+    async def update_many(self, query, change):
+        for doc in self.docs:
+            if self.matches(doc, query):
+                doc.update(copy.deepcopy(change['$set']))
 
     async def create_index(self, *args, **kwargs):
         return None

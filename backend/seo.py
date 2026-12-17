@@ -1,4 +1,4 @@
-import os, json
+import os, json, re
 from html import escape
 from fastapi import APIRouter
 from fastapi.responses import Response
@@ -36,6 +36,20 @@ def base_url():
 
 def indexable(page):
     return page.get('status')=='published' and not page.get('noindex',True) and (bool(page.get('verified')) or page.get('kind') not in NEEDS_CHECK)
+
+def reached_directly(pages):
+    """Leaves out places that are listed on the page of their municipality."""
+    hubs={p.get('municipality') for p in pages if p['kind']=='municipality'}
+    return [p for p in pages if p['kind']!='service_area' or p.get('municipality') not in hubs]
+
+def local_business(page,base,canonical):
+    address={'@type':'PostalAddress','streetAddress':page['address'],'addressLocality':page.get('municipality',''),'addressCountry':'PT'}
+    parts=re.match(r'^(.+?),\s*(\d{4}-\d{3})\s+(.+)$',page['address'])
+    if parts:address.update(streetAddress=parts[1],postalCode=parts[2],addressLocality=parts[3])
+    data={'@type':'LocalBusiness','@id':canonical+'#shop','name':'Glenntek '+(page.get('place') or page.get('municipality','')).split(' ')[0],'address':address,'telephone':page.get('phone',''),'url':canonical,'image':base+'/images/og-glenntek.jpg','parentOrganization':{'@id':base+'/#organization'}}
+    if page.get('lat'):data['geo']={'@type':'GeoCoordinates','latitude':page['lat'],'longitude':page['lon']}
+    if page.get('maps_url'):data['hasMap']=page['maps_url']
+    return data
 
 def long_date(value,en):
     year,month,day=value[:10].split('-')
@@ -89,15 +103,24 @@ async def document_data(path):
     if page:
         section='blog' if kind=='blog' else 'reparacoes' if kind in ('service','repair') else ''
         trail=[home]
+        if kind in ('location','service_area','municipality','service_location'):
+            prefix=base+('/en' if en else '')
+            trail.append({'@type':'ListItem','position':2,'name':'Locations' if en else 'Localizações','item':prefix+'/localizacoes/'})
+            hub=None if kind=='municipality' else await db.pages.find_one({'kind':'municipality','municipality':page.get('municipality'),'status':'published'},{'_id':0,'slug':1})
+            if hub:trail.append({'@type':'ListItem','position':3,'name':page['municipality'],'item':f'{prefix}/{hub["slug"]}/'})
         if section:trail.append({'@type':'ListItem','position':2,'name':'Blog' if section=='blog' else 'Repairs' if en else 'Reparações','item':f'{base}{"/en" if en else ""}/{section}/'})
         trail.append({'@type':'ListItem','position':len(trail)+1,'name':heading,'item':canonical})
         graph.append({'@type':'BreadcrumbList','itemListElement':trail})
         if kind=='blog':
             graph.append({'@type':'BlogPosting','@id':canonical+'#article','headline':heading,'description':description,'image':image,'datePublished':page['created_at'],'dateModified':page['updated_at'],'author':{'@id':base+'/#organization'},'publisher':{'@id':base+'/#organization'},'mainEntityOfPage':canonical,'articleSection':page.get('category',''),'inLanguage':'en' if en else 'pt-PT'})
+        elif kind in ('service_area','municipality') and not noindex:
+            area={'@type':'Place','name':page.get('place') or page.get('municipality','')}
+            if page.get('lat'):area['geo']={'@type':'GeoCoordinates','latitude':page['lat'],'longitude':page['lon']}
+            graph.append({'@type':'Service','@id':canonical+'#service','name':heading,'serviceType':'Phone and computer repair' if en else 'Reparação de telemóveis e computadores','description':description,'provider':{'@id':base+'/#organization'},'areaServed':area,'url':canonical})
         elif kind in ['service','repair','service_location'] and not noindex:
             graph.append({'@type':'Service','@id':canonical+'#service','name':heading,'serviceType':heading,'description':description,'provider':{'@id':base+'/#organization'},'areaServed':page.get('municipality') or {'@type':'Country','name':'Portugal'},'url':canonical})
         if kind=='location' and page.get('physical') and page.get('verified') and page.get('address'):
-            graph.append({'@type':'LocalBusiness','name':'Glenntek — '+page['title'],'address':{'@type':'PostalAddress','streetAddress':page['address'],'addressLocality':page.get('municipality',''),'addressCountry':'PT'},'telephone':page.get('phone',''),'url':canonical})
+            graph.append(local_business(page,base,canonical))
     if faqs and not noindex:
         graph.append({'@type':'FAQPage','mainEntity':[{'@type':'Question','name':f.get('q_en') or f['q'] if en else f['q'],'acceptedAnswer':{'@type':'Answer','text':f.get('a_en') or f['a'] if en else f['a']}} for f in faqs if f.get('q') and f.get('a')]})
     meta={'title':title,'description':description[:350],'canonical':canonical,'robots':'noindex, follow' if noindex else 'index, follow, max-image-preview:large, max-snippet:-1','lang':'en' if en else 'pt-PT','image':image,'type':'article' if kind=='blog' else 'website','graph':{'@context':'https://schema.org','@graph':graph},'alternates':[]}
@@ -122,18 +145,19 @@ async def body_html(slug,page,en,heading,description,content,faqs,kind):
     lead=translated(page,'intro',en) if page else description
     if lead:body+=f'<p>{escape(lead)}</p>'
     body+=to_html(content,prefix)
-    if page and page.get('coverage'):body+='<h2>'+('Service area' if en else 'Área de atendimento')+'</h2><p>'+escape(page['coverage'])+'</p><p>'+escape(page.get('service_method',''))+'</p>'
+    if page and page.get('coverage'):body+='<h2>'+('Service area' if en else 'Área de atendimento')+'</h2><p>'+escape(translated(page,'coverage',en))+'</p><p>'+escape(translated(page,'service_method',en))+'</p>'
+    if page and page.get('physical') and page.get('address'):body+=f'<address>{escape(page["address"])}<br>{escape(page.get("phone",""))}<br>{escape(translated(page,"hours",en))}</address>'
     if faqs:
         body+='<section><h2>'+('Frequently asked questions' if en else 'Perguntas frequentes')+'</h2>'
         for f in faqs:body+=f'<h3>{escape((f.get("q_en") or f.get("q","")) if en else f.get("q",""))}</h3><p>{escape((f.get("a_en") or f.get("a","")) if en else f.get("a",""))}</p>'
         body+='</section>'
     groups=[]
-    fields={'_id':0,'slug':1,'title':1,'title_en':1,'intro':1,'intro_en':1,'kind':1,'created_at':1}
+    fields={'_id':0,'slug':1,'title':1,'title_en':1,'intro':1,'intro_en':1,'kind':1,'created_at':1,'municipality':1}
     kinds={'':['service','repair','blog'],'reparacoes':['service','repair'],'blog':['blog'],'marcas':['brand'],'localizacoes':['location','service_area','municipality']}.get(slug)
     if kinds is None and page:kinds=['service','blog']
     if kinds:
         entries=await db.pages.find({'status':'published','kind':{'$in':kinds}},fields).sort('created_at',-1).to_list(2000)
-        entries=[e for e in entries if e['slug']!=slug]
+        entries=[e for e in reached_directly(entries) if e['slug']!=slug]
         full=not page
         for label,label_en,wanted,limit in [('Serviços','Services',('service','repair'),50),('Artigos','Articles',('blog',),200 if slug=='blog' else 6),('Marcas e localizações','Brands and locations',('brand','location','service_area','municipality'),500)]:
             rows=[e for e in entries if e['kind'] in wanted][:limit]
@@ -176,7 +200,7 @@ async def llms():
     if settings.get('verified_business') and settings.get('address'):contact.append('Address: '+settings['address'])
     if contact:lines+=['## Contact','']+['- '+c for c in contact]+['']
     for label,kinds in [('Services',['service','repair']),('Guides',['blog']),('Locations',['location','service_area','municipality','service_location'])]:
-        entries=await public_entries(kinds)
+        entries=reached_directly(await public_entries(kinds))
         if entries:lines+=['## '+label,'']+[f'- [{e["title"]}]({base}/{e["slug"]}/): {e.get("seo_description") or e.get("intro","")}' for e in entries]+['']
     lines+=['## About','']+[f'- [{STATIC[s][0]}]({base}/{s}/): {STATIC[s][2]}' for s in ('como-funciona','sobre-nos','faq','contactos')]
     return Response('\n'.join(lines)+'\n',media_type='text/plain; charset=utf-8')

@@ -105,8 +105,8 @@ def test_public_pages_are_indexable_and_private_ones_are_not(site):
         assert robots(path).startswith('index, follow'), path
     for path in ('/admin', '/orcamento/', '/privacidade/', '/nao-existe/', '/campanhas/google-reparacao/'):
         assert robots(path).startswith('noindex'), path
-    run(site.db.pages.update_one({'slug': 'lisboa'}, {'$set': {'status': 'published', 'noindex': False}}))
-    assert robots('/lisboa/').startswith('noindex'), 'a place needs its facts confirmed first'
+    run(site.db.pages.update_one({'slug': 'porto'}, {'$set': {'status': 'published', 'noindex': False}}))
+    assert robots('/porto/').startswith('noindex'), 'a place needs its facts confirmed first'
 
 
 def test_article_document_has_dates_schema_and_text(site):
@@ -127,8 +127,9 @@ def test_sitemaps_robots_and_llms(site):
     run(site.seed.seed())
     text = lambda name: run(site.seo.sitemap(name)).body.decode()
     index = text('sitemap.xml')
-    assert 'sitemap-services.xml' in index and 'sitemap-blog.xml' in index and 'sitemap-locations.xml' not in index
-    for name, expected in (('sitemap-services.xml', 18 + 15 * 2), ('sitemap-blog.xml', 18 * 2), ('sitemap-locations.xml', 0)):
+    assert 'sitemap-services.xml' in index and 'sitemap-blog.xml' in index and 'sitemap-locations.xml' in index and 'sitemap-service-locations.xml' not in index
+    places = sum(1 for p in site.db.pages.docs if p['kind'] in ('location', 'municipality', 'service_area') and site.seo.indexable(p))
+    for name, expected in (('sitemap-services.xml', 18 + 15 * 2), ('sitemap-blog.xml', 18 * 2), ('sitemap-locations.xml', places * 2)):
         urls = [u.text for u in ET.fromstring(text(name)).iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
         assert len(urls) == expected and len(set(urls)) == expected, name
         for url in urls:
