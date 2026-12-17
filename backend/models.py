@@ -83,6 +83,7 @@ class PageInput(BaseModel):
     address: str = Field(default='', max_length=300)
     hours: str = Field(default='', max_length=500)
     hours_en: str = Field(default='', max_length=500)
+    opening_hours: str = Field(default='', max_length=200, pattern=r'^([A-Z][a-z](-[A-Z][a-z])? \d\d:\d\d-\d\d:\d\d(, )?)*$')
     maps_url: str = Field(default='', max_length=500)
     phone: str = Field(default='', max_length=30)
     image: str = Field(default='', max_length=1000)

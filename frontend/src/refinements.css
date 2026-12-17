@@ -50,6 +50,26 @@
 .article-faqs{margin-top:44px}.article-related{border-top:1px solid var(--line)}
 
 
+/* Readable text sizes: nothing a visitor needs to read is smaller than 12px. */
+.btn{font-size:14px;min-height:46px}.text-link{font-size:14px}
+.utility-bar{font-size:12px}.utility-inner>span{font-size:12px}.language-link{font-size:13px}.main-nav>a{font-size:14px}.header-actions .btn-primary{font-size:13px;min-height:42px}
+.breadcrumb{font-size:13px}.badge{font-size:12px}.eyebrow{font-size:12px}.info-note{font-size:14.5px;line-height:1.75}.availability-note{font-size:13px}
+.page-heading>p{font-size:16px;line-height:1.75}.section-heading p{font-size:15px}.section-heading>.text-link{font-size:14px}
+.prose{font-size:16px;line-height:1.75;color:#536059}.article-layout .prose{font-size:16.5px}.prose h2{font-size:22px}
+.content-sidebar h3{font-size:17px;font-weight:700}.content-sidebar>a{font-size:14.5px}.service-links>a{font-size:14px}.local-details h2{font-size:22px;font-weight:700;margin:34px 0 10px}.local-details>p{font-size:16px;line-height:1.75;margin-bottom:12px;color:#536059}
+.repair-item h3,.how-step h3{font-size:16px}.repair-item p,.how-step p{font-size:14px;line-height:1.5}.device-card>span{font-size:14px}
+.form-field>span,.contact-preference legend{font-size:13.5px}.form-field input,.form-field select,.form-field textarea{font-size:15px;height:46px}.form-field textarea{height:auto}.contact-preference label{font-size:14.5px;min-height:28px}.contact-preference input,.consent-label input{width:17px;height:17px}
+.consent-label{font-size:13px}.form-topline>span:first-child{font-size:19px}.form-topline>span:last-child,.form-security{font-size:12.5px}.quote-help p{font-size:14px}.quote-help strong{font-size:15px}.quote-intro>p{font-size:16px}.quote-intro-checks{font-size:15px}
+.article-meta,.blog-image>span{font-size:12px}.blog-card h3{font-size:18px}.blog-card .text-link{font-size:14px}
+.faq-accordion button{font-size:16px}.faq-accordion [data-state=open]~div,.faq-accordion [role=region]{font-size:15.5px;line-height:1.75}.faq-section>div>p{font-size:15px}
+.location-search input{font-size:16px}.location-search .btn{font-size:14px;min-height:44px}.location-note{font-size:13px!important}.location-results strong{font-size:16px}.location-results span{font-size:13.5px}.location-tile p,.brand-tile p{font-size:14.5px}
+.why-copy>p{font-size:16px;line-height:1.75}.why-points h3{font-size:16px}.why-points p{font-size:14.5px}
+.footer-brand>p,.footer-grid>div>a:not(:first-child),.footer-grid>div>p{font-size:14px;line-height:1.7}.footer-grid h3{font-size:15px}.footer-country,.footer-secure{font-size:13px}.footer-bottom,.footer-bottom button{font-size:12.5px}
+.cookie-consent{width:390px}.cookie-heading strong{font-size:15px}.cookie-consent>p{font-size:13px;line-height:1.6}.cookie-buttons .btn{font-size:13px;min-height:42px}.cookie-customize{font-size:13px}.cookie-toggles{font-size:14px}
+.mobile-conversion-bar .btn{font-size:13px}
+@media(min-width:1001px) and (max-width:1260px){.main-nav{gap:13px}.main-nav>a{font-size:12.5px}.main-nav>a svg{display:none}}
+@media(max-width:767px){.form-field input,.form-field select,.form-field textarea{font-size:16px}.cookie-consent{width:auto}}
+
 /* Municipalities on the locations page */
 .zone-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:24px}
 .zone-grid>a{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-height:48px;padding:13px 16px;border:1px solid var(--line);border-radius:6px;transition:border-color .2s,background-color .2s}

@@ -8,7 +8,7 @@ from richtext import to_html
 router=APIRouter(prefix='/api/seo')
 # slug: (title pt, title en, description pt, description en)
 STATIC={
- '':('Reparação de Telemóveis, Tablets e Computadores em Portugal','Phone, Tablet and Computer Repair in Portugal','Reparação de iPhone, Android, MacBook, portáteis e tablets, recuperação de dados e remoção de vírus em Portugal. Orçamento antes de reparar.','iPhone, Android, MacBook, laptop and tablet repair, data recovery and virus removal in Portugal. A quote before any repair.'),
+ '':('Reparação de telemóveis, tablets e PC em Alverca e Lisboa','Phone, tablet and laptop repair in Alverca and Lisbon','Reparação de iPhone, Android, portáteis, MacBook, tablets e computadores, recuperação de dados e remoção de vírus. Orçamento antes de reparar.','iPhone, Android, laptop, MacBook, tablet and computer repair, data recovery and virus removal. A quote before any repair.'),
  'reparacoes':('Serviços de reparação: telemóveis, tablets e PC','Repair services: phones, tablets and computers','Ecrã, bateria, carga, danos por água, vírus e recuperação de dados. Escolha o equipamento, descreva o problema e peça um orçamento.','Screen, battery, charging, water damage, viruses and data recovery. Choose your device, describe the problem and request a quote.'),
  'marcas':('Reparação por marca e modelo','Repair by brand and model','Consulte a disponibilidade de reparação para a marca e o modelo do seu telemóvel, tablet ou computador em Portugal.','Check repair availability for the brand and model of your phone, tablet or computer in Portugal.'),
  'localizacoes':('Reparação perto de si: confirme a sua zona','Repair near you: check your area','Pesquise por cidade ou código postal e confirme a cobertura e a forma de atendimento para reparar o seu equipamento.','Search by city or postcode and confirm coverage and service arrangements to repair your device.'),
@@ -38,9 +38,9 @@ def indexable(page):
     return page.get('status')=='published' and not page.get('noindex',True) and (bool(page.get('verified')) or page.get('kind') not in NEEDS_CHECK)
 
 def reached_directly(pages):
-    """Leaves out places that are listed on the page of their municipality."""
+    """Leaves out places and local services that are listed on the page of their municipality."""
     hubs={p.get('municipality') for p in pages if p['kind']=='municipality'}
-    return [p for p in pages if p['kind']!='service_area' or p.get('municipality') not in hubs]
+    return [p for p in pages if p['kind'] not in ('service_area','service_location') or p.get('municipality') not in hubs]
 
 def local_business(page,base,canonical):
     address={'@type':'PostalAddress','streetAddress':page['address'],'addressLocality':page.get('municipality',''),'addressCountry':'PT'}
@@ -49,6 +49,7 @@ def local_business(page,base,canonical):
     data={'@type':'LocalBusiness','@id':canonical+'#shop','name':'Glenntek '+(page.get('place') or page.get('municipality','')).split(' ')[0],'address':address,'telephone':page.get('phone',''),'url':canonical,'image':base+'/images/og-glenntek.jpg','parentOrganization':{'@id':base+'/#organization'}}
     if page.get('lat'):data['geo']={'@type':'GeoCoordinates','latitude':page['lat'],'longitude':page['lon']}
     if page.get('maps_url'):data['hasMap']=page['maps_url']
+    if page.get('opening_hours'):data['openingHours']=page['opening_hours'].split(', ')
     return data
 
 def long_date(value,en):
@@ -72,13 +73,14 @@ async def document_data(path):
     base=base_url()
     canonical=base+('/en' if en else '')+('/'+slug+'/' if slug else '/')
     page=None;status=200;content='';faqs=[];kind='website'
+    shop=await db.pages.find_one({'kind':'location','physical':True,'verified':True,'status':'published'},{'_id':0})
     if slug in STATIC:
         pt,eng,desc,desc_en=STATIC[slug];title=eng if en else pt;description=desc_en if en else desc
         override=settings.get('static_seo',{}).get(slug or 'home',{})
         title=override.get('title_en' if en else 'title') or title
         description=override.get('description_en' if en else 'description') or description
         noindex=slug in NOINDEX_STATIC
-        if slug=='faq':
+        if slug in ('','faq'):
             from seed import FAQ
             own=await db.pages.find({'kind':'faq','status':'published'},{'_id':0,'faqs':1}).to_list(100)
             faqs=[f for p in own for f in p.get('faqs',[]) if f.get('q') and f.get('a')] or FAQ
@@ -96,10 +98,15 @@ async def document_data(path):
     heading=translated(page,'title',en) if page else title.replace(' | Glenntek','')
     title=title if 'Glenntek' in title else title+' | Glenntek'
     image=base+(page['image'] if page and page.get('image','').startswith('/images/') and page['image'].endswith('.jpg') else '/images/og-glenntek.jpg')
-    graph=[organization(base,settings),{'@type':'WebSite','@id':base+'/#website','name':'Glenntek','url':base+'/','inLanguage':['pt-PT','en'],'publisher':{'@id':base+'/#organization'}}]
+    org=organization(base,settings)
+    if shop and shop.get('address'):
+        org['location']={'@id':f'{base}/{shop["slug"]}/#shop'}
+        org.setdefault('telephone',shop.get('phone',''))
+    graph=[org,{'@type':'WebSite','@id':base+'/#website','name':'Glenntek','url':base+'/','inLanguage':['pt-PT','en'],'publisher':{'@id':base+'/#organization'}}]
     home={'@type':'ListItem','position':1,'name':'Home' if en else 'Início','item':base+('/en/' if en else '/')}
     if status==200 and slug and slug in STATIC:
         graph.append({'@type':'BreadcrumbList','itemListElement':[home,{'@type':'ListItem','position':2,'name':heading,'item':canonical}]})
+    if shop and shop.get('address') and slug in ('','contactos','localizacoes','sobre-nos'):graph.append(local_business(shop,base,f'{base}/{shop["slug"]}/'))
     if page:
         section='blog' if kind=='blog' else 'reparacoes' if kind in ('service','repair') else ''
         trail=[home]
@@ -134,9 +141,9 @@ async def document_data(path):
     if settings.get('search_console'):head+=f'<meta name="google-site-verification" content="{escape(settings["search_console"])}">'
     if settings.get('bing_verification'):head+=f'<meta name="msvalidate.01" content="{escape(settings["bing_verification"])}">'
     head+='<script type="application/ld+json" id="gt-schema">'+json.dumps(meta['graph'],ensure_ascii=False).replace('<','\\u003c')+'</script>'
-    return {'meta':meta,'head':head,'body':await body_html(slug,page,en,heading,description,content,faqs,kind),'status':status}
+    return {'meta':meta,'head':head,'body':await body_html(slug,page,en,heading,description,content,faqs,kind,shop),'status':status}
 
-async def body_html(slug,page,en,heading,description,content,faqs,kind):
+async def body_html(slug,page,en,heading,description,content,faqs,kind,shop=None):
     """Plain, readable version of the page for visitors and crawlers that do not run JavaScript."""
     prefix='/en' if en else ''
     nav=[('reparacoes','Reparações','Repairs'),('marcas','Marcas','Brands'),('localizacoes','Localizações','Locations'),('como-funciona','Como funciona','How it works'),('sobre-nos','Sobre nós','About us'),('blog','Blog','Blog'),('faq','Perguntas frequentes','FAQ'),('contactos','Contactos','Contact')]
@@ -147,6 +154,8 @@ async def body_html(slug,page,en,heading,description,content,faqs,kind):
     body+=to_html(content,prefix)
     if page and page.get('coverage'):body+='<h2>'+('Service area' if en else 'Área de atendimento')+'</h2><p>'+escape(translated(page,'coverage',en))+'</p><p>'+escape(translated(page,'service_method',en))+'</p>'
     if page and page.get('physical') and page.get('address'):body+=f'<address>{escape(page["address"])}<br>{escape(page.get("phone",""))}<br>{escape(translated(page,"hours",en))}</address>'
+    if shop and shop.get('address') and slug in ('','contactos','localizacoes','sobre-nos'):
+        body+=f'<section><h2>{"Our shop" if en else "A nossa loja"}</h2><p><a href="{prefix}/{escape(shop["slug"])}/">Glenntek {escape(shop.get("place") or shop.get("municipality",""))}</a></p><address>{escape(shop["address"])}<br>{escape(shop.get("phone",""))}<br>{escape(translated(shop,"hours",en))}</address></section>'
     if faqs:
         body+='<section><h2>'+('Frequently asked questions' if en else 'Perguntas frequentes')+'</h2>'
         for f in faqs:body+=f'<h3>{escape((f.get("q_en") or f.get("q","")) if en else f.get("q",""))}</h3><p>{escape((f.get("a_en") or f.get("a","")) if en else f.get("a",""))}</p>'
@@ -198,8 +207,11 @@ async def llms():
     lines=['# Glenntek','','> '+STATIC[''][2],'','Glenntek is a device repair service for customers in Portugal. The site is in European Portuguese, with English versions under /en/. Prices are quoted individually after assessment, and no repair starts without the customer\'s approval.','']
     contact=[f'{label}: {settings[key]}' for key,label in [('phone','Phone'),('whatsapp','WhatsApp'),('email','Email'),('business_hours','Hours')] if settings.get(key)]
     if settings.get('verified_business') and settings.get('address'):contact.append('Address: '+settings['address'])
+    shop=await db.pages.find_one({'kind':'location','physical':True,'verified':True,'status':'published'},{'_id':0})
+    if shop and shop.get('address'):
+        contact+=[f'Shop: [Glenntek {shop.get("place") or shop.get("municipality","")}]({base}/{shop["slug"]}/)','Shop address: '+shop['address'],'Shop phone: '+shop.get('phone',''),'Shop hours: '+(shop.get('hours_en') or shop.get('hours',''))]
     if contact:lines+=['## Contact','']+['- '+c for c in contact]+['']
-    for label,kinds in [('Services',['service','repair']),('Guides',['blog']),('Locations',['location','service_area','municipality','service_location'])]:
+    for label,kinds in [('Services',['service','repair']),('Guides',['blog']),('Areas served (customers bring devices to the Alverca shop)' if shop else 'Locations',['location','service_area','municipality','service_location'])]:
         entries=reached_directly(await public_entries(kinds))
         if entries:lines+=['## '+label,'']+[f'- [{e["title"]}]({base}/{e["slug"]}/): {e.get("seo_description") or e.get("intro","")}' for e in entries]+['']
     lines+=['## About','']+[f'- [{STATIC[s][0]}]({base}/{s}/): {STATIC[s][2]}' for s in ('como-funciona','sobre-nos','faq','contactos')]

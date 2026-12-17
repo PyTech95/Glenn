@@ -157,7 +157,7 @@ SHOP = {
  'seo_description_en': 'Glenntek shop at Avenida Cidade de Alverca 52: iPhone, Android, laptop, MacBook and tablet repair, with a quote before any work starts.',
  'intro': 'A loja Glenntek fica na Avenida Cidade de Alverca 52. Traga o telemóvel, o tablet ou o computador, ou peça primeiro um orçamento pelo formulário.',
  'intro_en': 'The Glenntek shop is at Avenida Cidade de Alverca 52. Bring your phone, tablet or computer, or ask for a quote through the form first.',
- 'address': 'Avenida Cidade de Alverca 52, 2615-140 Alverca do Ribatejo', 'phone': '+351 928 489 086', 'hours': 'Todos os dias, das 10h00 às 21h00', 'hours_en': 'Every day, 10:00 to 21:00',
+ 'address': 'Avenida Cidade de Alverca 52, 2615-140 Alverca do Ribatejo', 'phone': '+351 928 489 086', 'hours': 'Todos os dias, das 10h00 às 21h00', 'hours_en': 'Every day, 10:00 to 21:00', 'opening_hours': 'Mo-Su 10:00-21:00',
  'maps_url': 'https://www.google.com/maps/search/?api=1&query=Glenntek%20Alverca&query_place_id=ChIJneGIkigpGQ0RZN6-7cd9cas',
  'coverage': 'Servimos Alverca do Ribatejo, o concelho de Vila Franca de Xira e a região de Lisboa.', 'coverage_en': 'We serve Alverca do Ribatejo, the municipality of Vila Franca de Xira and the Lisbon region.',
  'service_method': 'Entrega, avaliação e levantamento na loja.', 'service_method_en': 'Drop-off, assessment and collection at the shop.',

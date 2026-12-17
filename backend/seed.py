@@ -6,7 +6,7 @@ from blog_articles_1 import ARTICLES_1
 from blog_articles_2 import ARTICLES_2
 from service_seo import SERVICE_SEO, BLOG_SEO
 from site_ids import SITE_IDS
-from location_pages import build_pages
+from location_pages import build_pages,build_service_pages
 
 DISTRICTS = ['Aveiro','Beja','Braga','Bragança','Castelo Branco','Coimbra','Évora','Faro','Guarda','Leiria','Lisboa','Portalegre','Porto','Santarém','Setúbal','Viana do Castelo','Vila Real','Viseu','Açores','Madeira']
 DEVICES = [
@@ -71,6 +71,8 @@ async def seed_locations():
             await add_page(page)
         key={'city':page['place']} if page['kind']=='municipality' else {'page_slug':page['slug']}
         await db.geography.update_one(key,{'$set':{'city':page['place'],'municipality':page['municipality'],'district':page['district'],'slug':page['slug'],'page_slug':page['slug'],'postal_prefixes':page['postal_prefixes']}},upsert=True)
+    for page in build_service_pages():
+        await add_page(page)
     await db.meta.update_one({'id':'locations-v1'},{'$set':{'completed_at':now()}},upsert=True)
 
 async def apply_seo():

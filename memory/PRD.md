@@ -57,3 +57,10 @@ GlennTek — a bilingual (PT default, /en English) Portuguese device-repair busi
 - One-time updates at backend start: `blog-2026-12` (15 articles, PT and EN, `backend/blog_articles_*.py`) and `seo-v1` (titles, descriptions and own texts for service pages, `backend/service_seo.py`).
 - Page text format: `## ` headings, `- ` lists, `**bold**`, `[text](/page/)` links.
 - IndexNow tells Bing when a page is published or changed. GA4, Search Console and Bing codes are in `backend/site_ids.py`.
+
+## Update (2026-12-18): new home page and location pages
+- Home page rebuilt around an animated repair bench (`frontend/src/components/home`, `frontend/src/home.css`). Each device is a set of layers in `public/images/devices`, rendered with one fixed camera, so moving the layers looks like opening the device. `RepairStage` runs the broken > open > new part > closed > working loop, has a pause button and stays still for visitors who ask for reduced motion. `PageVisual` shows the same scene on service and location pages.
+- Service-area map: `frontend/src/lib/map.json`, from the official municipality outlines.
+- Location pages: `backend/locations.json` (distances, directions, postcodes, neighbours), `location_texts.py`, `local_service_texts.py` and `location_pages.py`. Written to the database once (marker `locations-v1`); after that the texts are edited in the admin panel.
+- Shop address, phone and hours come from the Google listing "Glenntek Alverca" and are on the page `/vila-franca-de-xira/alverca-do-ribatejo/`. The call buttons use that phone until a main number is set in Configurações.
+- `/api/site` leaves out the places that are reached through their municipality, to keep every visit light.

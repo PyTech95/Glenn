@@ -1,0 +1,5 @@
+import { useRef } from 'react';
+import { useText } from '../../lib/context';
+import { useInView } from './useInView';
+const STEPS=[['Escolha o equipamento','Choose the device','Telemóvel, tablet, portátil ou computador.','Phone, tablet, laptop or computer.'],['Conte-nos o problema','Tell us the problem','O que aconteceu, quando começou e o modelo.','What happened, when it started and the model.'],['Receba o orçamento','Get the quote','Avaliamos e dizemos o preço antes de mexer.','We assess it and give the price before touching anything.'],['Reparamos','We repair it','Só avançamos depois da sua aprovação.','We only go ahead once you approve.'],['Levante e use','Collect and use it','Experimente o equipamento antes de sair da loja.','Try the device before you leave the shop.']];
+export const Steps=()=>{const t=useText();const ref=useRef(null);const seen=useInView(ref,{margin:'0px 0px -25% 0px'});return <ol className={`hm-steps ${seen?'live':''}`} ref={ref}>{STEPS.map(([pt,en,desc,descEn],i)=><li key={pt} data-testid={`step-${i+1}`} style={{'--i':i}}><span className="hm-step-no">{i+1}</span><h3>{t(pt,en)}</h3><p>{t(desc,descEn)}</p></li>)}</ol>};

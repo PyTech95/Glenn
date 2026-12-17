@@ -3,11 +3,13 @@
 locations.json holds the facts (distance, direction, postcodes and neighbours, from the official postcode list and
 parish map) and location_texts.py the wording. The pages are written to the database once and then belong to the team.
 """
-import json
+import itertools, json
 from pathlib import Path
+import local_service_texts as l
 import location_texts as t
 
 PLACES = json.loads((Path(__file__).parent / 'locations.json').read_text(encoding='utf-8'))
+NEAR_KM = 25
 SHOP_SLUG = 'vila-franca-de-xira/alverca-do-ribatejo'
 DIRECTIONS = {'n': ('a norte', 'north'), 'ne': ('a nordeste', 'north-east'), 'e': ('a leste', 'east'), 'se': ('a sudeste', 'south-east'), 's': ('a sul', 'south'), 'sw': ('a sudoeste', 'south-west'), 'w': ('a oeste', 'west'), 'nw': ('a noroeste', 'north-west')}
 
@@ -36,8 +38,15 @@ def seo_description(i, place, lang):
 def listed(names, lang):
     return names[0] if len(names) == 1 else ', '.join(names[:-1]) + (' or ' if lang else ' ou ') + names[-1]
 
-def services(i, lang):
+def has_services(municipality):
+    return any(p['hub'] and p['municipality'] == municipality and p['km'] <= NEAR_KM for p in PLACES)
+
+def services(i, lang, municipality=None):
     rows = [row[lang] for row in t.SERVICES]
+    if municipality and has_services(municipality):
+        hub = next(p['slug'] for p in PLACES if p['hub'] and p['municipality'] == municipality)
+        for item in l.SERVICES:
+            rows = [row.replace(f'(/{item["slug"]}/)', f'(/{hub}/{item["slug"]}/)') for row in rows]
     turn = i % len(rows)
     return f'## {t.SERVICES_HEADING[i % len(t.SERVICES_HEADING)][lang]}\n\n' + '\n'.join('- ' + r for r in rows[turn:] + rows[:turn])
 
@@ -67,7 +76,7 @@ def content(i, place, lang):
         own = sorted((p['km'], p['slug'], p['name']) for p in PLACES if p['municipality'] == place['municipality'] and not p['hub'])
         if own:
             parts += [f'## {t.HUB_HEADING[lang].format(**values)}', t.HUB_TEXT[lang], links([(slug, name, 0) for _, slug, name in own], lang)]
-    parts += [f'## {t.TRAVEL_HEADING[lang].format(**values)}', travel(place, lang), services(i, lang), advice(i, lang)]
+    parts += [f'## {t.TRAVEL_HEADING[lang].format(**values)}', travel(place, lang), services(i, lang, place['municipality']), advice(i, lang)]
     if not place['hub']:
         hub = next(p for p in PLACES if p['hub'] and p['municipality'] == place['municipality'])
         second = i * 5 + 3 + i // len(t.ADVICE)
@@ -106,3 +115,31 @@ def build_pages():
                'seo_title': seo_title(i, place, 0), 'seo_title_en': seo_title(i, place, 1), 'seo_description': seo_description(i, place, 0), 'seo_description_en': seo_description(i, place, 1),
                'content': content(i, place, 0), 'content_en': content(i, place, 1), 'coverage': coverage, 'coverage_en': coverage_en,
                'service_method': t.METHOD[0], 'service_method_en': t.METHOD[1], 'faqs': faqs(i, place)}
+
+def build_service_pages():
+    """One page for each main service in each municipality near the shop."""
+    combinations = list(itertools.combinations(range(5), 3))
+    for i, place in enumerate(p for p in PLACES if p['hub'] and p['km'] <= NEAR_KM):
+        around = sorted((p['km'], p['name'], p['slug']) for p in PLACES if p['municipality'] == place['municipality'] and not p['hub'] and p['slug'] != SHOP_SLUG)[:6]
+        values = words(place)
+        for j, item in enumerate(l.SERVICES):
+            chosen = [item['blocks'][b] for b in sorted(combinations[(i * 3 + j) % len(combinations)], key=lambda b: (b - i) % 5)]
+            page = {'slug': f'{place["slug"]}/{item["slug"]}', 'kind': 'service_location', 'status': 'published', 'verified': True, 'noindex': False, 'place': place['name'], 'municipality': place['municipality'], 'district': place['district'],
+                    'service': item['service'], 'device': item['device'], 'distance_km': place['km'], 'lat': place['lat'], 'lon': place['lon'], 'image': '/images/repair-hero.webp'}
+            for lang, suffix in enumerate(('', '_en')):
+                for key in ('title', 'seo_title', 'seo_description', 'intro'):
+                    page[key + suffix] = item[key][lang].format(**values)
+                where = l.WHERE_TEXT[lang].format(**values) + (' ' + t.RIVER_NOTE[lang] if place['municipality'] in t.ACROSS_THE_RIVER else '')
+                parts = []
+                for block in chosen:
+                    parts += [f'## {block[2 * lang]}', block[2 * lang + 1]]
+                others = '\n'.join(f'- [{o["title"][lang].format(**values)}](/{place["slug"]}/{o["slug"]}/)' for o in l.SERVICES if o is not item)
+                towns = [f'[{name}](/{slug}/)' for _, name, slug in around]
+                where += ' ' + l.TOWNS[lang].format(list=', '.join(towns[:-1]) + (' and ' if lang else ' e ') + towns[-1])
+                visit = next(texts for limit, texts in t.VISIT if place['km'] <= limit)[(i + j) % 2][lang]
+                parts += [f'## {l.WHERE[lang].format(**values)}', where, travel(place, lang), visit, f'## {l.MORE[lang].format(**values)}', others, l.MORE_INFO[lang].format(name=l.NAMES[item['slug']][lang], slug=item['slug'], hub=place['slug'], **values)]
+                page['content' + suffix] = '\n\n'.join(parts)
+                page['coverage' + suffix] = t.COVERAGE[lang].format(**values)
+                page['service_method' + suffix] = t.METHOD[lang]
+            page['faqs'] = [dict(zip(('q', 'a', 'q_en', 'a_en'), (text.format(**values) for text in f))) for f in [*item['faqs'], t.FAQS[0]]]
+            yield page

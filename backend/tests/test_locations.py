@@ -11,11 +11,13 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fakes import Database
-from location_pages import PLACES, SHOP_SLUG, build_pages
+from location_pages import PLACES, SHOP_SLUG, build_pages, build_service_pages
 from models import PageInput, SettingsInput
 from richtext import blocks
 
-PAGES = list(build_pages())
+PLACE_PAGES = list(build_pages())
+SERVICE_PAGES = list(build_service_pages())
+PAGES = PLACE_PAGES + SERVICE_PAGES
 run = asyncio.run
 words = lambda text: set(re.findall(r'\w+', text.lower()))
 
@@ -37,8 +39,9 @@ def site(monkeypatch):
 
 
 def test_there_is_one_page_per_place():
-    kinds = [p['kind'] for p in PAGES]
-    assert len(PAGES) == len({p['slug'] for p in PAGES}) >= 300
+    kinds = [p['kind'] for p in PLACE_PAGES]
+    assert len(PAGES) == len({p['slug'] for p in PAGES}) and len(PLACE_PAGES) >= 300
+    assert len(SERVICE_PAGES) == 4 * len({p['municipality'] for p in SERVICE_PAGES}) == 48
     assert kinds.count('location') == 1 and kinds.count('municipality') == 33
     assert all(p['distance_km'] <= 51 for p in PAGES)
     for key in ('title', 'title_en', 'seo_title', 'seo_title_en', 'seo_description', 'seo_description_en', 'content', 'content_en'):
@@ -48,7 +51,7 @@ def test_there_is_one_page_per_place():
 
 def test_texts_fit_and_have_no_leftovers():
     for page in PAGES:
-        PageInput(**{k: v for k, v in page.items() if k in PageInput.model_fields}, noindex=False)
+        PageInput(**{**{k: v for k, v in page.items() if k in PageInput.model_fields}, 'noindex': False})
         for suffix in ('', '_en'):
             assert len(page['seo_title' + suffix]) <= 62, page['slug']
             assert 100 <= len(page['seo_description' + suffix]) <= 165, page['slug']
@@ -76,7 +79,7 @@ def test_pages_pass_the_rules_of_the_admin_panel(site):
     local = [(p['slug'], words(p['content'])) for p in PAGES]
     for i, (slug, mine) in enumerate(local):
         assert all(len(mine & other) / len(mine | other) <= .85 for _, other in local[:i]), slug
-    for doc in [d for d in site.db.pages.docs if d['kind'] in ('location', 'municipality', 'service_area') and d['status'] == 'published'][::40]:
+    for doc in [d for d in site.db.pages.docs if d['kind'] in ('location', 'municipality', 'service_area', 'service_location') and d['status'] == 'published'][::40]:
         run(site.cms.validate_publication({**PageInput(**{k: v for k, v in doc.items() if k in PageInput.model_fields}).model_dump(), 'noindex': False}, doc['id']))
 
 
@@ -111,7 +114,7 @@ def test_update_runs_once_and_keeps_the_work_of_the_team(site):
 def test_the_site_data_stays_small(site):
     run(site.seed.seed())
     pages = run(site.cms.public_site())['pages']
-    assert not [p for p in pages if p['kind'] == 'service_area']
+    assert not [p for p in pages if p['kind'] in ('service_area', 'service_location')]
     assert len([p for p in pages if p['kind'] in ('municipality', 'location')]) == 34
     run(site.db.pages.update_one({'slug': 'loures'}, {'$set': {'status': 'draft'}}))
     assert [p for p in run(site.cms.public_site())['pages'] if p['slug'] == 'loures/bucelas'], 'a place without a municipality page is listed directly'
@@ -134,5 +137,7 @@ def test_structured_data(site):
     place = graph('/lisboa/lumiar/')
     assert place['Service']['areaServed']['name'] == 'Lumiar' and 'LocalBusiness' not in place
     assert [i['name'] for i in place['BreadcrumbList']['itemListElement']][:3] == ['Início', 'Localizações', 'Lisboa']
+    local = graph('/loures/reparacao-iphone/')
+    assert local['Service']['name'] == 'Reparação de iPhone em Loures' and [i['name'] for i in local['BreadcrumbList']['itemListElement']] == ['Início', 'Localizações', 'Loures', 'Reparação de iPhone em Loures']
     body = run(site.seo.document_data('/localizacoes/'))['body']
     assert 'href="/lisboa/"' in body and 'href="/lisboa/lumiar/"' not in body
