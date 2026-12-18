@@ -11,6 +11,24 @@ The site runs on a server with nginx: nginx serves `frontend/build` and sends `/
    If it says `PRERENDER SKIPPED`, fix the reason it gives and run `yarn prerender`.
 5. In `backend`, with the same environment as the service: `python indexnow.py`. This tells Bing about every page.
 
+## One address: send www to the plain domain
+
+`www.glenntek.pt` and `glenntek.pt` both answer with the whole site, so Google sees two copies and may list the www one.
+The page sends visitors from www to the plain domain by itself, but search engines trust a redirect made by the server.
+In the nginx configuration, take `www.glenntek.pt` out of the `server_name` of the main block and add this one
+(keep the two certificate lines that the main block already uses):
+
+    server {
+        listen 443 ssl;
+        server_name www.glenntek.pt;
+        ssl_certificate     /path/from/the/main/block/fullchain.pem;
+        ssl_certificate_key /path/from/the/main/block/privkey.pem;
+        return 301 https://glenntek.pt$request_uri;
+    }
+
+Then `sudo nginx -t && sudo systemctl reload nginx`. Check: `curl -I https://www.glenntek.pt/` must answer `301` with
+`Location: https://glenntek.pt/`.
+
 ## Keep it fresh
 
 Page texts, the sitemap and robots.txt are files written by `yarn prerender`. Run it after changing content in the
