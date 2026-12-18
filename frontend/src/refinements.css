@@ -64,7 +64,7 @@
 .faq-accordion button{font-size:16px}.faq-accordion [data-state=open]~div,.faq-accordion [role=region]{font-size:15.5px;line-height:1.75}.faq-section>div>p{font-size:15px}
 .location-search input{font-size:16px}.location-search .btn{font-size:14px;min-height:44px}.location-note{font-size:13px!important}.location-results strong{font-size:16px}.location-results span{font-size:13.5px}.location-tile p,.brand-tile p{font-size:14.5px}
 .why-copy>p{font-size:16px;line-height:1.75}.why-points h3{font-size:16px}.why-points p{font-size:14.5px}
-.footer-brand>p,.footer-grid>div>a:not(:first-child),.footer-grid>div>p{font-size:14px;line-height:1.7}.footer-grid h3{font-size:15px}.footer-country,.footer-secure{font-size:13px}.footer-bottom,.footer-bottom button{font-size:12.5px}
+.footer-brand>p,.footer-grid>div>a:not(:first-child),.footer-grid>div>p{font-size:14px;line-height:1.7}.footer-grid h3{font-size:15px}.footer-secure{font-size:13px}.footer-bottom,.footer-bottom button{font-size:12.5px}
 .cookie-consent{width:390px}.cookie-heading strong{font-size:15px}.cookie-consent>p{font-size:13px;line-height:1.6}.cookie-buttons .btn{font-size:13px;min-height:42px}.cookie-customize{font-size:13px}.cookie-toggles{font-size:14px}
 .mobile-conversion-bar .btn{font-size:13px}
 @media(min-width:1001px) and (max-width:1260px){.main-nav{gap:13px}.main-nav>a{font-size:12.5px}.main-nav>a svg{display:none}}
