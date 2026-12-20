@@ -129,7 +129,7 @@ def test_sitemaps_robots_and_llms(site):
     index = text('sitemap.xml')
     assert 'sitemap-services.xml' in index and 'sitemap-blog.xml' in index and 'sitemap-locations.xml' in index and 'sitemap-service-locations.xml' in index
     places = sum(1 for p in site.db.pages.docs if p['kind'] in ('location', 'municipality', 'service_area') and site.seo.indexable(p))
-    for name, expected in (('sitemap-services.xml', 18 + 15 * 2), ('sitemap-blog.xml', 18 * 2), ('sitemap-locations.xml', places * 2), ('sitemap-service-locations.xml', 50 * 2)):
+    for name, expected in (('sitemap-services.xml', 18 + 16 * 2), ('sitemap-blog.xml', 18 * 2), ('sitemap-locations.xml', places * 2), ('sitemap-service-locations.xml', 50 * 2)):
         urls = [u.text for u in ET.fromstring(text(name)).iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
         assert len(urls) == expected and len(set(urls)) == expected, name
         for url in urls:
