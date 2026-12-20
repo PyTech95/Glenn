@@ -7,6 +7,7 @@ from blog_articles_2 import ARTICLES_2
 from service_seo import SERVICE_SEO, BLOG_SEO
 from site_ids import SITE_IDS
 from location_pages import build_pages,build_service_pages
+from shop_offers import SHOP_OFFERS
 
 DISTRICTS = ['Aveiro','Beja','Braga','Bragança','Castelo Branco','Coimbra','Évora','Faro','Guarda','Leiria','Lisboa','Portalegre','Porto','Santarém','Setúbal','Viana do Castelo','Vila Real','Viseu','Açores','Madeira']
 DEVICES = [
@@ -99,8 +100,16 @@ async def apply_seo():
     if codes:
         await db.settings.update_one({'id':'business'},{'$set':{**codes,'codes_applied':settings.get('codes_applied',[])+list(codes)}})
 
+async def seed_shop_offers():
+    if await db.meta.find_one({'id':'shop-offers-v1'}):
+        return
+    for page in SHOP_OFFERS:
+        await add_page(dict(page))
+    await db.meta.update_one({'id':'shop-offers-v1'},{'$set':{'completed_at':now()}},upsert=True)
+
 async def seed_updates():
     await seed_data_services()
+    await seed_shop_offers()
     await seed_blog()
     await seed_locations()
     await apply_seo()

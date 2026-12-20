@@ -24,7 +24,7 @@ STATIC={
 NOINDEX_STATIC={'orcamento','privacidade','cookies','termos'}
 # These describe a brand, place or person, so they stay out of search until someone confirms the facts.
 NEEDS_CHECK={'brand','model','district','municipality','location','service_area','service_location','review'}
-SITEMAPS={'services':['service','repair','brand','model','device'],'locations':['location','service_area','district','municipality'],'service-locations':['service_location'],'blog':['blog']}
+SITEMAPS={'services':['service','repair','brand','model','device','campaign'],'locations':['location','service_area','district','municipality'],'service-locations':['service_location'],'blog':['blog']}
 MONTHS=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro']
 MONTHS_EN=['January','February','March','April','May','June','July','August','September','October','November','December']
 
@@ -185,6 +185,8 @@ async def document(path:str='/'):
 async def paths():
     """Public page addresses, used to write a ready-made HTML file for each one at build time."""
     pages=await db.pages.find({'status':'published','kind':{'$nin':['campaign','faq','review']}},{'_id':0,'slug':1,'content_en':1,'title_en':1}).to_list(5000)
+    # Advertising pages stay out, except the ones meant for search engines too.
+    pages+=await db.pages.find({'status':'published','kind':'campaign','noindex':False},{'_id':0,'slug':1,'content_en':1,'title_en':1}).to_list(100)
     result=[prefix+('/'+slug+'/' if slug else '/') for slug in STATIC for prefix in ('','/en')]
     for page in pages:
         result.append('/'+page['slug']+'/')
@@ -211,7 +213,7 @@ async def llms():
     if shop and shop.get('address'):
         contact+=[f'Shop: [Glenntek {shop.get("place") or shop.get("municipality","")}]({base}/{shop["slug"]}/)','Shop address: '+shop['address'],'Shop phone: '+shop.get('phone',''),'Shop hours: '+(shop.get('hours_en') or shop.get('hours',''))]
     if contact:lines+=['## Contact','']+['- '+c for c in contact]+['']
-    for label,kinds in [('Services',['service','repair']),('Guides',['blog']),('Areas served (customers bring devices to the Alverca shop)' if shop else 'Locations',['location','service_area','municipality','service_location'])]:
+    for label,kinds in [('Services',['service','repair','campaign']),('Guides',['blog']),('Areas served (customers bring devices to the Alverca shop)' if shop else 'Locations',['location','service_area','municipality','service_location'])]:
         entries=reached_directly(await public_entries(kinds))
         if entries:lines+=['## '+label,'']+[f'- [{e["title"]}]({base}/{e["slug"]}/): {e.get("seo_description") or e.get("intro","")}' for e in entries]+['']
     lines+=['## About','']+[f'- [{STATIC[s][0]}]({base}/{s}/): {STATIC[s][2]}' for s in ('como-funciona','sobre-nos','faq','contactos')]

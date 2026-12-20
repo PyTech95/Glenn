@@ -129,7 +129,7 @@ def test_sitemaps_robots_and_llms(site):
     index = text('sitemap.xml')
     assert 'sitemap-services.xml' in index and 'sitemap-blog.xml' in index and 'sitemap-locations.xml' in index and 'sitemap-service-locations.xml' in index
     places = sum(1 for p in site.db.pages.docs if p['kind'] in ('location', 'municipality', 'service_area') and site.seo.indexable(p))
-    for name, expected in (('sitemap-services.xml', 18 + 15 * 2), ('sitemap-blog.xml', 18 * 2), ('sitemap-locations.xml', places * 2), ('sitemap-service-locations.xml', 48 * 2)):
+    for name, expected in (('sitemap-services.xml', 18 + 15 * 2), ('sitemap-blog.xml', 18 * 2), ('sitemap-locations.xml', places * 2), ('sitemap-service-locations.xml', 50 * 2)):
         urls = [u.text for u in ET.fromstring(text(name)).iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
         assert len(urls) == expected and len(set(urls)) == expected, name
         for url in urls:
@@ -165,3 +165,15 @@ def test_codes_are_applied_once_and_can_be_changed(site):
     assert SITE_IDS['bing_verification'] in (PUBLIC / 'BingSiteAuth.xml').read_text()
     from models import SettingsInput
     SettingsInput(**SITE_IDS)
+
+
+def test_shop_offer_page_is_public_and_listed_once(site):
+    run(site.seed.seed())
+    run(site.seed.seed())
+    paths = run(site.seo.paths())['paths']
+    assert paths.count('/loja-digi-alverca/') == 1 and paths.count('/en/loja-digi-alverca/') == 1
+    assert not any(p.startswith('/campanhas') for p in paths)
+    assert 'https://glenntek.pt/loja-digi-alverca/' in run(site.seo.sitemap('sitemap-services.xml')).body.decode()
+    assert 'loja-digi-alverca' in run(site.seo.llms()).body.decode()
+    page = run(site.db.pages.find_one({'slug': 'loja-digi-alverca'}, {'_id': 0}))
+    assert len(page['seo_title']) <= 60 and len(page['seo_description']) <= 160
