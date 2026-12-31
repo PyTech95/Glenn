@@ -21,6 +21,14 @@ name: App - iPhone (TestFlight)
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac image at GitHub. If a run stays "queued" for many minutes, try the other one.
+        type: choice
+        default: macos-15
+        options:
+          - macos-15
+          - macos-26
 
 permissions:
   contents: read
@@ -31,8 +39,8 @@ concurrency:
 
 jobs:
   testflight:
-    # Capacitor 8 needs Xcode 26 or newer. This image has Xcode 26 as its default.
-    runs-on: macos-26
+    # Capacitor 8 needs Xcode 26 or newer. Both images have it; the step "Select Xcode 26" switches to it.
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 60
     defaults:
       run:
@@ -59,6 +67,21 @@ jobs:
           fi
 
       - uses: actions/checkout@v4
+
+      - name: Select Xcode 26
+        working-directory: .
+        run: |
+          found=""
+          for candidate in /Applications/Xcode_26*.app; do
+            if [ -d "$candidate" ]; then found="$candidate"; fi
+          done
+          if [ -z "$found" ]; then
+            echo "::error::This Mac image has no Xcode 26. Run the workflow again with the other image."
+            ls -1d /Applications/Xcode*.app || true
+            exit 1
+          fi
+          sudo xcode-select -s "$found/Contents/Developer"
+          xcodebuild -version
 
       - uses: actions/setup-node@v4
         with:
