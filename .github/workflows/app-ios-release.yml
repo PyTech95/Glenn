@@ -13,8 +13,8 @@
 #    Variable (optional): APP_API_URL, where the app finds the API. Default: https://glenntek.pt
 # 3. appstoreconnect.apple.com > Apps > "+" > New App: platform iOS, the bundle ID "pt.glenntek.app", any SKU
 #    (for example glenntek-app). The bundle ID is in that list after this workflow has run once: it registers it,
-#    with Push Notifications and Time Sensitive Notifications. Until the app exists there, a run builds and signs
-#    the app and then stops, because Apple has nowhere to put the upload.
+#    with Push Notifications and Time Sensitive Notifications. Until the app exists there, a run waits ten
+#    minutes for it, then builds and signs the app and stops, because Apple has nowhere to put the upload.
 #
 # Signing. Each run asks Apple for a distribution certificate and an App Store profile of its own, signs with
 # them, and removes both once Apple has processed the build (mobile/scripts/ios-signing.py). Apple sends the
@@ -121,7 +121,8 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check 'pyjwt[crypto]>=2.8,<3' 'requests>=2.31,<3'
-          ASC_KEY_FILE="$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" SIGN_DIR="$RUNNER_TEMP/signing" \
+          # A new app in App Store Connect can take a moment to show, so the script looks for it for ten minutes.
+          ASC_KEY_FILE="$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" SIGN_DIR="$RUNNER_TEMP/signing" APP_RECORD_WAIT_MINUTES=10 \
             "$RUNNER_TEMP/venv/bin/python" scripts/ios-signing.py prepare
 
       - name: Generate the Xcode project and add the app's own code

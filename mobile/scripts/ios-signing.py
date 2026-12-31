@@ -23,7 +23,8 @@ Why not Xcode's automatic signing: it wants a development profile first, and App
 that has at least one test device registered.
 
 Environment: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_FILE (the .p8), SIGN_DIR (a folder for this run's files),
-BUNDLE_ID (default pt.glenntek.app), BUILD_NUMBER and WAIT_MINUTES (for "wait"), GITHUB_ENV (where the next steps
+BUNDLE_ID (default pt.glenntek.app), APP_RECORD_WAIT_MINUTES (how long "prepare" looks for the app in App Store
+Connect, default 0), BUILD_NUMBER and WAIT_MINUTES (for "wait"), GITHUB_ENV (where the next steps
 read IOS_PROFILE_NAME, IOS_SIGN_IDENTITY and APP_RECORD from).
 """
 import base64
@@ -159,8 +160,20 @@ def remove_leftovers():
 
 
 def app_record():
-    found = call('GET', '/apps', params={'filter[bundleId]': BUNDLE, 'limit': 5})
-    match = [item for item in found.get('data', []) if item['attributes'].get('bundleId') == BUNDLE]
+    """Looks for the app in App Store Connect. A new one can take a moment to show, so it looks for a while."""
+    minutes = float(os.environ.get('APP_RECORD_WAIT_MINUTES', '0'))
+    started = time.time()
+    told = False
+    while True:
+        found = call('GET', '/apps', params={'filter[bundleId]': BUNDLE, 'limit': 5})
+        match = [item for item in found.get('data', []) if item['attributes'].get('bundleId') == BUNDLE]
+        if match or time.time() - started >= minutes * 60:
+            break
+        if not told:
+            print(f'App record in App Store Connect: not there yet. Looking again for up to {minutes:g} minutes '
+                  '(Apps > "+" > New App).', flush=True)
+            told = True
+        time.sleep(float(os.environ.get('WAIT_STEP_SECONDS', '30')))
     there = bool(match)
     if there:
         save_state(app=match[0]['id'])
