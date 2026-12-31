@@ -1,7 +1,10 @@
 // Writes a ready-made HTML file for every public page, plus robots.txt, llms.txt and the sitemaps.
 // Runs by itself after `yarn build`. Run `yarn prerender` to refresh the files after editing content
-// in the admin panel. The backend must be running: REACT_APP_BACKEND_URL says where it is.
-require('dotenv').config();
+// in the admin panel. The backend must be running: REACT_APP_BACKEND_URL says where it is. It is read from
+// the command line or from the same .env files as the build. To give it for one run:
+//   REACT_APP_BACKEND_URL=https://glenntek.pt yarn prerender
+// The same files, in the same order, that `craco build` reads: the first one that sets a value wins.
+for(const name of ['.env.production.local','.env.local','.env.production','.env'])require('dotenv').config({path:require('path').join(__dirname,name)});
 const fs=require('fs');const path=require('path');
 const {inject}=require('./seo-middleware');
 const build=path.join(__dirname,'build');

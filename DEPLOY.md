@@ -8,7 +8,10 @@ The site runs on a server with nginx: nginx serves `frontend/build` and sends `/
 3. Check that `https://glenntek.pt/api/seo/paths` answers with a list of addresses.
 4. In `frontend`: `yarn install`, then `yarn build` (Node 18 or newer). The last line must say
    `Prerender: 856 pages, robots.txt, llms.txt and sitemaps written.` (the number grows with new content)
-   If it says `PRERENDER SKIPPED`, fix the reason it gives and run `yarn prerender`.
+   If it says `PRERENDER SKIPPED`, fix the reason it gives and run `yarn prerender`. Do it straight away:
+   `yarn build` empties the build folder first, so until the prerender has run the site has no robots.txt, no
+   sitemaps and no page text for search engines. For `REACT_APP_BACKEND_URL is not set`:
+   `REACT_APP_BACKEND_URL=https://glenntek.pt yarn prerender`
 5. In `backend`, with the same environment as the service: `python indexnow.py`. This tells Bing about every page.
 
 ## The mobile app
