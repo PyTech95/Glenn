@@ -50,7 +50,7 @@ The easiest way to get an APK is not to build it yourself: push the repository t
 
 Tested here:
 
-- the server API: 67 automated tests (`backend/tests/test_app_api.py`, `test_app_failsafe.py`), among them that
+- the server API: 68 automated tests (`backend/tests/test_app_api.py`, `test_app_failsafe.py`), among them that
   a stolen phone keeps reporting after the account's password is changed, and that the website still starts when
   the app's part of the server cannot load;
 - every screen of the app in a phone-sized browser, against that API and in the one-file preview (also inside a
@@ -58,10 +58,10 @@ Tested here:
 - the website: built for real with the new admin page, compared page by page with a build of the code as it was
   before (`../APP-CHANGES.md` has the numbers), and its admin page "Loja e app" used in that build;
 - the cross-check between web, Android and iPhone code (`npm run check:native`), which includes a syntax check
-  of the Java files; the Swift files were checked for syntax as well.
+  of the Java files; the Swift files were checked for syntax as well;
+- the Android and the iPhone code compile: on 31 December 2026 the GitHub workflows built the test APK
+  ("App - Android") and compiled the iPhone app with Xcode 26 ("App - iPhone (compile check)").
 
-Not tested yet: the Android (Java) and iPhone (Swift) code has not been compiled against the Android and iOS
-SDKs, and nothing has run on a real phone. It was written against the Android and iOS documentation; the Android
-camera and wrong-code parts are adapted from the NekSathi app's code. The first GitHub build will show any
-compile mistake; `docs/PROTECTION.md` has the list of things to try on a real Android phone and a real
-iPhone before publishing.
+Not tested yet: nothing has run on a real phone. The native code was written against the Android and iOS
+documentation; the Android camera and wrong-code parts are adapted from the NekSathi app's code.
+`docs/PROTECTION.md` has the list of things to try on a real Android phone and a real iPhone before publishing.

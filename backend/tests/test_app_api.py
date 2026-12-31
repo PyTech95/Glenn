@@ -203,6 +203,22 @@ class TestAccounts:
             assert run(client, getattr(database.db, collection).count_documents, {'customer_id': user['id']}) == 0
         assert run(client, database.db.media.count_documents, {'owner_id': user['id']}) == 0
 
+    def test_delete_account_web_page(self, client):
+        """The web address Google Play asks for: it explains what is deleted and offers the form, in both languages, and stays out of search."""
+        page = client.get('/api/app/delete-account')
+        assert page.status_code == 200 and page.headers['content-type'].startswith('text/html')
+        assert 'noindex' in page.headers['x-robots-tag'] and page.headers['cache-control'] == 'no-store'
+        assert 'Eliminar a conta da app Glenntek' in page.text and 'type="password"' in page.text and "'/api/app'+path" in page.text
+        assert 'O que é apagado' in page.text and 'O que fica na loja' in page.text
+        english = client.get('/api/app/delete-account?lang=en')
+        assert english.status_code == 200 and 'Delete your Glenntek app account' in english.text and 'What is deleted' in english.text
+        # The page is not one of the website's pages: not in the sitemap, and /api/ is closed to search engines.
+        robots = client.get('/api/seo/robots.txt').text
+        assert 'Disallow: /api/' in robots and 'Allow: /api/app' not in robots
+        for name in ('sitemap.xml', 'sitemap-services.xml', 'sitemap-locations.xml', 'sitemap-service-locations.xml', 'sitemap-blog.xml'):
+            sitemap = client.get(f'/api/seo/{name}')
+            assert sitemap.status_code == 200 and 'delete-account' not in sitemap.text and '/api/app' not in sitemap.text
+
 
 # ----------------------------------------------------------------------- shop
 

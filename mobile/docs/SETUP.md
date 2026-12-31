@@ -150,6 +150,11 @@ For TestFlight and the App Store: Product > Archive.
 
 After changing anything in `mobile/src` or `mobile/native-ios`: `npm run ios:sync`.
 
+**Without a Mac.** The workflow "App - iPhone (TestFlight)" builds the signed app on a Mac at GitHub and sends it
+to TestFlight. It needs four secrets and three one-time steps at Apple, all listed at the top of
+`.github/workflows/app-ios-release.yml`. Start it by hand: Actions tab > "App - iPhone (TestFlight)" > Run workflow.
+It has not run with real keys yet, so read the log of its first run.
+
 The workflow "App - iPhone (compile check)" compiles the Swift code on a Mac at GitHub. It starts by itself only
 when the iPhone code changes (Mac minutes at GitHub count for more than Linux ones); otherwise start it by hand:
 Actions tab > "App - iPhone (compile check)" > Run workflow. Run it once before opening

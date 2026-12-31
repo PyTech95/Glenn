@@ -11,6 +11,10 @@ by whoever looks after your legal texts before you publish.
   Add it in Admin > Conteúdos e SEO.
 - **Account deletion.** Both stores require that an account can be deleted from inside the app. It can:
   Conta > Os meus dados > Eliminar a minha conta. It also erases every capture and location.
+  Google Play also asks for a web address where the account can be deleted without the app (Data safety form >
+  Data deletion). That address is `https://glenntek.pt/api/app/delete-account` (English: add `?lang=en`). The page
+  says what is deleted and what the shop keeps, and deletes the account after the email and password are typed.
+  It is under `/api/`, so search engines do not list it and the website's pages and sitemaps do not change.
 - **A test account for the reviewers.** Create a customer account for them and give its email and password in the
   review notes, with one sentence on how to try protection ("Proteção > Proteger este telemóvel > Testar captura").
 - **Screenshots.** `npm run build:preview` gives the app with made-up data; take the screenshots from it at a

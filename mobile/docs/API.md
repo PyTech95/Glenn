@@ -20,6 +20,7 @@ All addresses below start with `/api/app` unless they are written in full.
 | `POST /me/password` | Change the password (signs the customer's other phones out) |
 | `POST /me/confirm` | Checks the account's password. The app asks it before protection is switched off on a phone, the phone is removed, or the phone is signed out |
 | `POST /me/delete` | Delete the account with its devices, captures, locations and contacts. Orders and repair requests stay with the shop, without the account |
+| `GET /delete-account` | A web page (not JSON) that deletes the account without the app: the address Google Play asks for. `?lang=en` for English |
 | `POST /push/register`, `/push/unregister` | The phone's push address (`app_push.py`) |
 
 ## Shop (`app_shop.py`), repairs (`app_repairs.py`), shop details (`app_config.py`)

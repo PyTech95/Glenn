@@ -45,7 +45,7 @@ This was checked three ways, comparing the code as it was before the app with th
 |---|---|
 | `backend/app_*.py` | The app's API: accounts, shop, repairs, theft protection, push, email, photos. |
 | `backend/dev_local.py`, `backend/requirements-dev.txt` | Runs the whole API on your computer with a throw-away database, for working on the app. Never used on the server. |
-| `backend/tests/test_app_api.py`, `test_app_failsafe.py`, `app_env.py`, `__init__.py` | 67 tests: the app's API, and that the website still starts when the app's part cannot load. |
+| `backend/tests/test_app_api.py`, `test_app_failsafe.py`, `app_env.py`, `__init__.py` | 68 tests: the app's API, and that the website still starts when the app's part cannot load. |
 | `frontend/src/admin/Shop.jsx`, `shop.css` | The admin page "Loja e app": orders, products, shop settings. |
 | `mobile/` | The app itself. Start with `mobile/README.md`. |
 | `.github/workflows/app-*.yml` | Builds the Android app, compiles the iPhone app and runs the tests at GitHub. |
