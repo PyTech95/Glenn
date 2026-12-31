@@ -99,6 +99,26 @@ internal testing.
 - **Payments.** Accessories are physical goods paid in the shop, so Apple's in-app purchase rules do not apply.
 - **iPhone only.** The project is set to iPhone; on an iPad it runs in the iPhone layout.
 
+### Where the App Store listing stands (31 December 2026)
+
+- **App record:** "Glenntek", Apple ID 6854724963, bundle ID `pt.glenntek.app`, SKU `glenntek-app`, primary language
+  Portuguese (Portugal), in the PyTech Digital team.
+- **Build:** 1.0.0 (5), uploaded by the workflow "App - iPhone (TestFlight)", processed by Apple and attached to
+  version 1.0.0. It has not run on a real iPhone yet: install it from TestFlight before sending it for review.
+- **Filled in and saved:** subtitle, promotional text, description, keywords, support and marketing addresses,
+  copyright, four screenshots (1179 x 2556, the size Apple asks for 6.1"/6.3" iPhones and uses for every iPhone),
+  categories Utilities and Shopping, content rights (no third-party content), age rating 4+ (everything "none";
+  shared location "yes", because trusted contacts are told where the phone is), price free, available in Portugal
+  only, review contact and review notes, release "automatically after approval".
+- **App Privacy, published:** name, email, phone, address, precise and coarse location, other user content,
+  user ID, device ID and purchase history; each for app functionality, linked to the user, not used for tracking.
+  Privacy policy https://glenntek.pt/privacidade/, privacy choices https://glenntek.pt/api/app/delete-account.
+- **Still open:** the reviewer's account. Create an account in the app, type its email and password under
+  App Review Information > Sign-In Information on the version page, save, then "Add for Review" and
+  "Submit to App Review". The same account serves Google Play's "Sign in details".
+- Apple opens the privacy address during review: the section about the app (draft below) should be on that page.
+- Google Play's data safety draft does not list the postal address yet; add it there too (Personal info > Address).
+
 ## Draft for the privacy policy (Portuguese)
 
 To be reviewed and adapted; it describes what the app does today.
