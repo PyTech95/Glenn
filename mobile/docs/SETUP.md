@@ -131,7 +131,17 @@ Then either
       keyPassword=...
 
   and run `npm run android:bundle` (for Google Play) or `npm run android:release` (an APK); or
-- on GitHub: add the four `ANDROID_KEY...` secrets named in the workflow file.
+- on GitHub: add the four `ANDROID_KEY...` secrets named in the workflow file; or
+- without giving GitHub the key: every build without those secrets also puts the bundle on the branch `test-apk`
+  as `Glenntek-play-unsigned.aab`. Download it and sign it on your computer:
+
+      jarsigner -keystore glenntek-release.jks -sigalg SHA256withRSA -digestalg SHA-256 \
+        -signedjar Glenntek.aab Glenntek-play-unsigned.aab glenntek
+
+  Version 1.0.0 (3), the first one on Google Play, was signed this way. Google Play has registered that key as
+  the app's upload key: every later bundle must be signed with the same keystore. The keystore and its password
+  are with the owner of the Play Console account, not in this repository. If they are lost, Play Console >
+  Test and release > App integrity > App signing has "Request upload key reset".
 
 ## 4. The iPhone app
 

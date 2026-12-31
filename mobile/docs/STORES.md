@@ -44,6 +44,47 @@ The sheet "Antes de ativar" does this and asks for an explicit tick. Do not remo
 
 **Target audience:** adults (the app has accounts and purchases). **Category:** Tools or Shopping.
 
+### Where the Google Play listing stands (31 December 2026)
+
+The app exists in Play Console under the developer account PyTech Digital: "Glenntek: Reparação e Proteção",
+package `pt.glenntek.app`, free, default language Portuguese (Portugal).
+
+Done: store listing (texts, icon, feature graphic, 8 phone screenshots; the feature graphic is labelled as made
+with AI, the icon and screenshots are not), category Tools, contact details, privacy policy address, ads (none),
+advertising ID (not used), government, financial and health declarations (none), trader status with the terms
+address, content rating (PEGI 3, with the note "Shares Location"), full-screen intent (core function: other).
+Version 1.0.0 (3) is published on the **internal testing** track; testers join at
+`https://play.google.com/apps/internaltest/4701343938476518444` (list "Glenntek testers" in Play Console).
+Nothing has been sent to Google for review.
+
+Still open in Policy and programs > App content, in this order:
+
+1. **Sign in details.** Answer "Yes" and add the reviewers' test account (its email and password) with the
+   sentence from "A test account for the reviewers" above. It needs the app's API to be live, because the account
+   is created on the server.
+2. **Target audience and content** (opens only after 1). Age group: 18 and over. Not designed for children.
+3. **Data safety.** Filled in and saved as a draft; it can be saved for good only after 2: open it, go to the last
+   step (Preview) and press Save. Google warns about the account-deletion address until the server answers there.
+4. **Location permissions.** Needs the link to a short YouTube video (30 seconds or less) recorded on a real phone:
+   Proteção > Proteger este telemóvel, the notice "Antes de ativar", Android's question "Permitir sempre", and the
+   device page with the position. The two texts to paste:
+   - App purpose: "Glenntek is the app of a phone and computer repair shop in Alverca do Ribatejo, Portugal.
+     Customers ask for repair quotes, follow their repairs, order accessories to collect in the shop, and can
+     switch on an optional anti-theft protection for their own phone: see where it is, sound a siren from afar,
+     and get a photo and the location when someone enters the wrong unlock code."
+   - Location access: "Anti-theft protection (find my lost or stolen phone). After the owner switches it on in
+     Proteção > Proteger este telemóvel and accepts the in-app notice "Antes de ativar", the phone reports its
+     position to the owner's account while the app is closed, so the owner can see where it is from another device
+     when the phone is lost or stolen. Without background access the phone could not be found once the app is closed."
+5. **Foreground service permissions.** One answer and one video link for each of the four kinds (the same video
+   can serve all, if it shows each of them). Choose "Other" each time and describe it with the words of the table
+   above: camera (photograph after wrong unlock codes), data sync (upload of the capture), location (position while
+   the phone is on alert), media playback (the anti-theft siren).
+
+After these five, Publishing overview offers "Send app for review". Before pressing it: choose the countries
+(Test and release > Production > Countries/regions), and make a production release from the bundle that is on
+internal testing.
+
 ## App Store
 
 - **Background modes.** The app declares `location`, `remote-notification` and `audio`. In the review notes say:
