@@ -30,6 +30,19 @@ for (const name of ['AppDelegate.swift', 'SceneDelegate.swift', 'App.entitlement
 }
 console.log('native-ios/App -> ios/App/App (AppDelegate.swift, SceneDelegate.swift, App.entitlements)');
 
+// A build for the App Store is signed with a store profile (its name comes in IOS_PROFILE_NAME, see
+// scripts/ios-signing.py). Such a build gets its notifications from Apple's production service.
+const storeProfile = (process.env.IOS_PROFILE_NAME || '').trim();
+if (storeProfile) {
+  if (/["\\\n]/.test(storeProfile)) throw new Error('IOS_PROFILE_NAME has a character that a profile name cannot have');
+  const entitlementsPath = path.join(app, 'App.entitlements');
+  const entitlements = fs.readFileSync(entitlementsPath, 'utf8');
+  const forStore = entitlements.replace(/(<key>aps-environment<\/key>\s*<string>)development(<\/string>)/, '$1production$2');
+  if (forStore === entitlements) throw new Error('App.entitlements: aps-environment "development" was not found');
+  fs.writeFileSync(entitlementsPath, forStore);
+  console.log('App.entitlements: notifications set to production for the store build');
+}
+
 // ---- 2. icon and launch picture
 const assets = path.join(app, 'Assets.xcassets');
 fs.copyFileSync(path.join(src, 'assets', 'AppIcon-1024.png'), path.join(assets, 'AppIcon.appiconset', 'AppIcon-512@2x.png'));
@@ -79,8 +92,18 @@ pbx = pbx.replace(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${pkg.vers
 if (process.env.APPLE_TEAM_ID && !pbx.includes('DEVELOPMENT_TEAM')) {
   pbx = pbx.replace(/(\n(\s*)INFOPLIST_FILE = App\/Info\.plist;)/g, `\n$2DEVELOPMENT_TEAM = ${process.env.APPLE_TEAM_ID};$1`);
 }
+if (storeProfile && !pbx.includes('PROVISIONING_PROFILE_SPECIFIER')) {
+  // Signed with the store profile and its certificate, for the app only: the packages it uses are not signed by themselves.
+  const styles = (pbx.match(/CODE_SIGN_STYLE = Automatic;/g) || []).length;
+  if (styles !== 2) throw new Error(`expected "CODE_SIGN_STYLE = Automatic" in the app's two build settings blocks, found ${styles}`);
+  const identity = (process.env.IOS_SIGN_IDENTITY || 'Apple Distribution').trim();
+  if (!/^[A-Za-z ]+$/.test(identity)) throw new Error('IOS_SIGN_IDENTITY should be "Apple Distribution" or "iPhone Distribution"');
+  pbx = pbx.replace(/CODE_SIGN_STYLE = Automatic;/g, 'CODE_SIGN_STYLE = Manual;')
+    .replace(/(\n(\s*)INFOPLIST_FILE = App\/Info\.plist;)/g,
+      `\n$2CODE_SIGN_IDENTITY = "${identity}";\n$2"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "${identity}";\n$2PROVISIONING_PROFILE_SPECIFIER = "${storeProfile}";$1`);
+}
 if (pbx !== before) fs.writeFileSync(project, pbx);
-console.log(`project: entitlements linked, version ${pkg.version} (build ${build}), iPhone only`);
+console.log(`project: entitlements linked, version ${pkg.version} (build ${build}), iPhone only${storeProfile ? `, signed with the profile "${storeProfile}"` : ''}`);
 
 // ---- 5. a shared "App" scheme, so the project builds from the command line (and at GitHub) without opening Xcode first
 const schemePath = path.join(root, 'ios', 'App', 'App.xcodeproj', 'xcshareddata', 'xcschemes', 'App.xcscheme');
@@ -157,4 +180,4 @@ if (!fs.existsSync(schemePath)) {
   fs.writeFileSync(schemePath, scheme);
   console.log('project: shared scheme "App" written');
 }
-console.log('Done. Open ios/App/App.xcodeproj in Xcode, choose your team under Signing & Capabilities, and run.');
+console.log(storeProfile ? 'Done. The project is ready for a store build.' : 'Done. Open ios/App/App.xcodeproj in Xcode, choose your team under Signing & Capabilities, and run.');

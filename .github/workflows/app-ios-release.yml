@@ -3,20 +3,28 @@
 #
 # Set up once.
 #
-# 1. developer.apple.com > Certificates, IDs & Profiles > Identifiers > "+" > App IDs > App:
-#    Bundle ID "pt.glenntek.app" (explicit), with the capabilities Push Notifications and Time Sensitive Notifications.
-# 2. appstoreconnect.apple.com > Apps > "+" > New App: platform iOS, that bundle ID, any SKU (for example glenntek-app).
-# 3. App Store Connect > Users and Access > Integrations > App Store Connect API > "+" : a key with the role Admin
-#    (Xcode needs it to make the signing certificate and profile by itself). Download the .p8 file; Apple offers it once.
-# 4. In this repository: Settings > Secrets and variables > Actions > Secrets:
+# 1. App Store Connect > Users and Access > Integrations > App Store Connect API > "+" : a key with the role Admin
+#    or App Manager. Download the .p8 file; Apple offers it once.
+# 2. In this repository: Settings > Secrets and variables > Actions > Secrets:
 #      APPLE_TEAM_ID     the Team ID (developer.apple.com > Membership details)
-#      ASC_KEY_ID        the key's ID from step 3
-#      ASC_ISSUER_ID     the Issuer ID shown above the list of keys in step 3
+#      ASC_KEY_ID        the key's ID from step 1
+#      ASC_ISSUER_ID     the Issuer ID shown above the list of keys in step 1
 #      ASC_KEY_P8        the whole text of the .p8 file
 #    Variable (optional): APP_API_URL, where the app finds the API. Default: https://glenntek.pt
+# 3. appstoreconnect.apple.com > Apps > "+" > New App: platform iOS, the bundle ID "pt.glenntek.app", any SKU
+#    (for example glenntek-app). The bundle ID is in that list after this workflow has run once: it registers it,
+#    with Push Notifications and Time Sensitive Notifications. Until the app exists there, a run builds and signs
+#    the app and then stops, because Apple has nowhere to put the upload.
 #
-# After a run that succeeds, the build appears in App Store Connect > the app > TestFlight within about 15 minutes.
-# This workflow has not run yet with real keys: read its log on the first run (mobile/docs/SETUP.md, part 4).
+# Signing. Each run asks Apple for a distribution certificate and an App Store profile of its own, signs with
+# them, and removes both once Apple has processed the build (mobile/scripts/ios-signing.py). Apple sends the
+# account an email when a certificate is revoked; that email is this workflow tidying up.
+# A team may hold only a few distribution certificates. If Apple refuses a new one, add two more secrets with a
+# distribution certificate the team already uses, and the workflow signs with that one and leaves it alone:
+#      APPLE_CERTIFICATE_BASE64     the .p12 file in base64
+#      APPLE_CERTIFICATE_PASSWORD   its password
+#
+# After a run that succeeds, the build is in App Store Connect > the app > TestFlight.
 name: App - iPhone (TestFlight)
 
 on:
@@ -41,7 +49,7 @@ jobs:
   testflight:
     # Capacitor 8 needs Xcode 26 or newer. Both images have it; the step "Select Xcode 26" switches to it.
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: mobile
@@ -51,6 +59,7 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      BUNDLE_ID: pt.glenntek.app
       # Every upload needs a higher build number than the one before.
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
@@ -89,42 +98,66 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Install
         run: npm ci
 
       - name: Build the web part of the app
         run: npx vite build
 
+      - name: The App Store Connect key
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+
+      - name: Bundle ID, certificate and store profile from Apple
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check 'pyjwt[crypto]>=2.8,<3' 'requests>=2.31,<3'
+          ASC_KEY_FILE="$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" SIGN_DIR="$RUNNER_TEMP/signing" \
+            "$RUNNER_TEMP/venv/bin/python" scripts/ios-signing.py prepare
+
       - name: Generate the Xcode project and add the app's own code
         run: |
           npx cap add ios
           node scripts/apply-ios.cjs
 
-      - name: The App Store Connect key
-        run: |
-          mkdir -p "$RUNNER_TEMP/keys"
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
-
-      - name: Archive (signed by Xcode with the key above)
+      - name: Archive
         run: |
           xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Glenntek.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Glenntek.xcarchive"
+          echo "What the signed app may do (its entitlements):"
+          codesign -d --entitlements - "$RUNNER_TEMP/Glenntek.xcarchive/Products/Applications/App.app" 2>/dev/null || true
 
       - name: Send it to TestFlight
+        id: upload
         run: |
+          # Without an app in App Store Connect there is nowhere to upload to: the signed app is still made, as a check.
+          destination=upload
+          if [ "$APP_RECORD" != "yes" ]; then destination=export; fi
           cat > "$RUNNER_TEMP/export.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
+            <key>destination</key><string>${destination}</string>
             <key>teamID</key><string>${APPLE_TEAM_ID}</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>${IOS_SIGN_IDENTITY}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE_ID}</key><string>${IOS_PROFILE_NAME}</string>
+            </dict>
             <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
           </dict>
           </plist>
           EOF
@@ -133,7 +166,26 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          if [ "$destination" = "export" ]; then
+            ls -lh "$RUNNER_TEMP/export" || true
+            message="The app was built and signed, but not uploaded: App Store Connect has no app with the bundle ID ${BUNDLE_ID} yet. Create it (Apps > + > New App, the bundle ID is now in the list) and run this workflow again."
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::$message"
+            exit 1
+          fi
+          echo "Build ${BUILD_NUMBER} was uploaded to App Store Connect." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Remove the key from the build machine
+      - name: Wait until Apple has processed the build
+        if: steps.upload.outcome == 'success'
+        run: |
+          ASC_KEY_FILE="$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" SIGN_DIR="$RUNNER_TEMP/signing" \
+            "$RUNNER_TEMP/venv/bin/python" scripts/ios-signing.py wait
+
+      - name: Remove this run's certificate, profile and keys
         if: always()
-        run: rm -rf "$RUNNER_TEMP/keys"
+        run: |
+          if [ -x "$RUNNER_TEMP/venv/bin/python" ] && [ -f "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" ]; then
+            ASC_KEY_FILE="$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" SIGN_DIR="$RUNNER_TEMP/signing" \
+              "$RUNNER_TEMP/venv/bin/python" scripts/ios-signing.py cleanup || true
+          fi
+          rm -rf "$RUNNER_TEMP/keys" "$RUNNER_TEMP/signing"
