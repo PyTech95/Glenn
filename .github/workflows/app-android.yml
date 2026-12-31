@@ -1,6 +1,8 @@
 # Builds the Android app. The newest test APK is then in two places:
 #   - on the branch "test-apk" of this repository, as Glenntek-test.apk (open the file on GitHub and download it);
 #   - in the run itself (Actions tab), under "Artifacts", zipped.
+# Without the keystore secrets below, the Google Play bundle of the same build is put there too, without a signature
+# (Glenntek-play-unsigned.aab): it is signed afterwards with the release key, which then never has to be at GitHub.
 #
 # Nothing has to be set up for a first test build. To get more out of it, add these under
 # Settings > Secrets and variables > Actions:
@@ -90,6 +92,20 @@ jobs:
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      # Without the keystore secrets the Google Play bundle is still built, without a signature. It is signed
+      # afterwards, away from GitHub, with: jarsigner -keystore glenntek-release.jks app-release.aab glenntek
+      - name: Build the Google Play bundle without a signature
+        if: env.ANDROID_KEYSTORE_BASE64 == ''
+        working-directory: mobile/android
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: env.ANDROID_KEYSTORE_BASE64 == ''
+        with:
+          name: glenntek-android-bundle-unsigned
+          path: mobile/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
       - name: Release keystore
         if: env.ANDROID_KEYSTORE_BASE64 != ''
         working-directory: mobile/android
@@ -132,6 +148,13 @@ jobs:
           name: glenntek-android-test-apk
           path: apk
 
+      # Only there when the build ran without the keystore secrets.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: glenntek-android-bundle-unsigned
+          path: bundle
+
       - name: Replace the branch with this build
         env:
           BUILD: ${{ github.run_number }}
@@ -139,6 +162,7 @@ jobs:
         run: |
           mkdir branch
           cp apk/app-debug.apk branch/Glenntek-test.apk
+          if [ -f bundle/app-release.aab ]; then cp bundle/app-release.aab branch/Glenntek-play-unsigned.aab; fi
           cd branch
           {
             echo "# Glenntek: test APK"
@@ -149,6 +173,11 @@ jobs:
             echo "installing from this source). A newer test APK installs over an older one."
             echo
             echo "This is a test build. It is not the version for Google Play (see mobile/docs/SETUP.md on main)."
+            if [ -f Glenntek-play-unsigned.aab ]; then
+              echo
+              echo "Glenntek-play-unsigned.aab is the Google Play bundle of the same build (version code $BUILD), without a"
+              echo "signature. Google Play takes it only after it is signed with the release key."
+            fi
           } > README.md
           git init -q -b test-apk
           git config user.name "github-actions[bot]"
