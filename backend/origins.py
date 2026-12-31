@@ -27,3 +27,17 @@ def allowed_origins():
 
 def primary_origin():
     return configured_origins()[0]
+
+# The mobile app (Capacitor) loads its pages from these addresses inside the phone.
+# They are allowed to call the API (CORS), but they are NOT accepted by the admin
+# panel's origin check: the app signs in with a token, never with the admin cookie.
+APP_ORIGINS = 'https://localhost,capacitor://localhost'
+
+def app_origins():
+    return [o.strip().rstrip('/') for o in os.environ.get('APP_ORIGINS', APP_ORIGINS).split(',') if o.strip()]
+
+def cors_origins():
+    result=allowed_origins()
+    for origin in app_origins():
+        if origin not in result:result.append(origin)
+    return result

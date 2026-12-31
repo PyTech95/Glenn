@@ -76,9 +76,18 @@ async def export_leads(status:str='',search:str='',user=Depends(admin)):
     return StreamingResponse(rows(),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename="glenntek-pedidos.csv"'})
 
 @router.patch('/admin/leads/{lead_id}')
-async def update_lead(lead_id:str,body:LeadUpdate,user=Depends(admin)):
+async def update_lead(lead_id:str,body:LeadUpdate,background:BackgroundTasks,user=Depends(admin)):
+    before=await db.leads.find_one({'id':lead_id},{'_id':0,'id':1,'status':1,'customer_id':1,'language':1})
     result=await db.leads.update_one({'id':lead_id},{'$set':{**body.model_dump(),'updated_at':now()}})
     if not result.matched_count:raise HTTPException(404,'Pedido não encontrado')
+    if before and before.get('customer_id') and before.get('status')!=body.status:
+        # The request came from the mobile app: it keeps the date of each step, and the customer is told there.
+        await db.leads.update_one({'id':lead_id},{'$push':{'status_history':{'status':body.status,'at':now()}}})
+        try:
+            from app_repairs import tell_customer
+            background.add_task(tell_customer,before,body.status)
+        except Exception:
+            pass  # the app's part is off (see server.py): the status is saved all the same
     return {'ok':True}
 
 @router.delete('/admin/leads/{lead_id}')

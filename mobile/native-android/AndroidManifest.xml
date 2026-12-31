@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Glenntek app's manifest. scripts/apply-native.cjs copies it over the one Capacitor generates.
+
+  Why each sensitive permission is here (Google Play asks for this when the app is submitted;
+  the same list, with what to answer, is in docs/STORES.md):
+    CAMERA                       photographs whoever gets the unlock code wrong, when the owner switched protection on
+    ACCESS_*_LOCATION            where the protected phone is; BACKGROUND so it can be found with the app closed
+    FOREGROUND_SERVICE_*         Android only lets a "foreground service" use the camera, the location or sound
+                                 while the app is closed or the phone locked
+    SYSTEM_ALERT_WINDOW          lets the "lost phone" screen open over the lock screen with the app closed
+                                 (and, up to Android 14, lets those services start with the app closed)
+    USE_FULL_SCREEN_INTENT       the "lost phone" screen over the lock screen
+    RECEIVE_BOOT_COMPLETED       reports that a protected phone was switched off and on again
+    REQUEST_IGNORE_BATTERY_OPTIMIZATIONS  asks the owner to exempt the app: Android lets an exempt app start those
+                                 services with the app closed, and does not put it to sleep
+    device administrator (TheftAdminReceiver)  Android reports wrong unlock attempts only to a device administrator
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme"
+        tools:targetApi="s">
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:exported="true"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- The "lost phone" screen, shown over the lock screen while the siren sounds. -->
+        <activity
+            android:name=".SirenActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:directBootAware="true"
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity" />
+
+        <!-- Push messages: orders for this phone are carried out by PushService, the rest goes on to Capacitor. -->
+        <service
+            android:name=".PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.capacitorjs.plugins.pushnotifications.MessagingService"
+            tools:node="remove" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="glenntek_alerts" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_glenntek" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/glenntek_teal" />
+
+        <!-- Android reports every wrong unlock attempt to this receiver (res/xml/device_admin.xml).
+             "directBootAware" lets it work after a restart, before the owner has typed the PIN. -->
+        <receiver
+            android:name=".TheftAdminReceiver"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:directBootAware="true"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Takes the photographs and sends them. -->
+        <service
+            android:name=".IntruderCaptureService"
+            android:exported="false"
+            android:directBootAware="true"
+            android:foregroundServiceType="camera|location|dataSync|shortService" />
+
+        <!-- Follows the phone for half an hour while it is on alert. It holds "camera" so that the photographs
+             every five minutes can be taken (see TheftTrackService). -->
+        <service
+            android:name=".TheftTrackService"
+            android:exported="false"
+            android:directBootAware="true"
+            android:foregroundServiceType="camera|location|dataSync|shortService" />
+
+        <!-- Keeps the siren sounding. -->
+        <service
+            android:name=".SirenService"
+            android:exported="false"
+            android:directBootAware="true"
+            android:foregroundServiceType="mediaPlayback|shortService" />
+
+        <!-- The phone has started. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:directBootAware="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The SIM card changed, or the phone is shutting down. -->
+        <receiver
+            android:name=".SimStateReceiver"
+            android:directBootAware="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SIM_STATE_CHANGED" />
+                <action android:name="android.telephony.action.SIM_CARD_STATE_CHANGED" />
+                <action android:name="android.intent.action.ACTION_SHUTDOWN" />
+                <action android:name="android.intent.action.QUICKBOOT_POWEROFF" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Theft protection -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- The app also installs on tablets and phones without these parts; protection then simply has less to work with. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+</manifest>

@@ -1,0 +1,158 @@
+# Builds the Android app. The newest test APK is then in two places:
+#   - on the branch "test-apk" of this repository, as Glenntek-test.apk (open the file on GitHub and download it);
+#   - in the run itself (Actions tab), under "Artifacts", zipped.
+#
+# Nothing has to be set up for a first test build. To get more out of it, add these under
+# Settings > Secrets and variables > Actions:
+#
+#   Variables (not secret)
+#     APP_API_URL              where the app finds the API. Default: https://glenntek.pt
+#   Secrets
+#     GOOGLE_SERVICES_JSON     the whole text of google-services.json from Firebase: turns push messages on
+#     ANDROID_KEYSTORE_BASE64  the release keystore, as base64 (base64 -w0 glenntek.jks)
+#     ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#                              with these four, a signed release APK and an .aab for Google Play are built too
+#
+# How to make each of them: mobile/docs/SETUP.md
+name: App - Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths: ['mobile/**', '.github/workflows/app-android.yml']
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/app-android.yml']
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces a build that is still running.
+concurrency:
+  group: app-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      VITE_API_URL: ${{ vars.APP_API_URL || 'https://glenntek.pt' }}
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      # Every build gets a higher number than the one before, as Google Play requires.
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install
+        run: npm ci
+
+      - name: Check that the web part, Android and iPhone code fit together
+        run: npm run check:native
+
+      - name: Build the web part of the app
+        run: npx vite build
+
+      - name: Firebase file (push messages)
+        if: env.GOOGLE_SERVICES_JSON != ''
+        run: printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+
+      - name: Generate the Android project and add the app's own code
+        run: |
+          npx cap add android
+          node scripts/apply-native.cjs
+
+      - name: Build the test APK
+        working-directory: mobile/android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glenntek-android-test-apk
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Release keystore
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        working-directory: mobile/android
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > glenntek-release.jks
+          {
+            echo "storeFile=glenntek-release.jks"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Build the signed release (APK and Google Play bundle)
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        with:
+          name: glenntek-android-release
+          path: |
+            mobile/android/app/build/outputs/apk/release/app-release.apk
+            mobile/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
+  # Keeps one copy of the newest test APK on the branch "test-apk": that branch holds a single commit, replaced by
+  # every build, so the repository does not grow. Nothing on main is touched.
+  keep:
+    name: Put the test APK on the branch "test-apk"
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: glenntek-android-test-apk
+          path: apk
+
+      - name: Replace the branch with this build
+        env:
+          BUILD: ${{ github.run_number }}
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir branch
+          cp apk/app-debug.apk branch/Glenntek-test.apk
+          cd branch
+          {
+            echo "# Glenntek: test APK"
+            echo
+            echo "Build $BUILD, made on $(date -u +%Y-%m-%d) from commit ${GITHUB_SHA::7} of main."
+            echo
+            echo "Download Glenntek-test.apk on an Android phone and open it to install (Android asks once to allow"
+            echo "installing from this source). A newer test APK installs over an older one."
+            echo
+            echo "This is a test build. It is not the version for Google Play (see mobile/docs/SETUP.md on main)."
+          } > README.md
+          git init -q -b test-apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "Test APK, build $BUILD (${GITHUB_SHA::7})"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" test-apk

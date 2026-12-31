@@ -11,6 +11,19 @@ The site runs on a server with nginx: nginx serves `frontend/build` and sends `/
    If it says `PRERENDER SKIPPED`, fix the reason it gives and run `yarn prerender`.
 5. In `backend`, with the same environment as the service: `python indexnow.py`. This tells Bing about every page.
 
+## The mobile app
+
+The app for Android and iPhone (`mobile/`) uses this same backend through addresses under `/api/app/`.
+Deploying the website as described above also deploys the app's server side. Two things are new:
+
+- before restarting the backend (step 2), install the added Python packages: `pip install -r requirements.txt`.
+  If this is forgotten the website still runs, but the app's addresses stay off and the backend's log says
+  `THE MOBILE APP API IS OFF`;
+- in the nginx `location /api` block add `client_max_body_size 10m;` (photos are larger than nginx's default limit).
+
+What was added and what was changed in existing files: `APP-CHANGES.md`. Push messages, email and building the
+apps: `mobile/docs/SETUP.md`.
+
 ## One address: send www to the plain domain
 
 `www.glenntek.pt` and `glenntek.pt` both answer with the whole site, so Google sees two copies and may list the www one.

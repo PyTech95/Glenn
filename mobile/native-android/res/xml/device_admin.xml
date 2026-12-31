@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the app may do as a device administrator, and nothing else:
+     watch-login   be told about wrong and right unlock attempts
+     force-lock    switch the screen off, so the phone asks for its PIN again ("Lock" in the app) -->
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-policies>
+        <watch-login />
+        <force-lock />
+    </uses-policies>
+</device-admin>

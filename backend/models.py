@@ -47,7 +47,7 @@ class LeadInput(BaseModel):
         return self
 
 class LeadUpdate(BaseModel):
-    status: Literal['new','contacted','quote_sent','booked','completed','lost']
+    status: Literal['new','contacted','quote_sent','booked','in_repair','ready','completed','lost']
     notes: str = Field(default='', max_length=10000)
 
 class PageInput(BaseModel):

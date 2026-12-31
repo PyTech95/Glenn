@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* The website's own fonts, bundled with the app so it needs no network to look right. */
+@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('./assets/fonts/dm-sans.woff2') format('woff2'); }
+@font-face { font-family: 'Manrope'; font-style: normal; font-weight: 400 800; font-display: swap; src: url('./assets/fonts/manrope.woff2') format('woff2'); }
+
+:root {
+  /* Space kept clear of the status bar and the gesture bar. Capacitor fills --safe-area-inset-*; browsers use env(). */
+  --top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --tabbar: 62px;
+  color-scheme: light;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-paper text-ink font-sans text-base antialiased;
+    margin: 0; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent;
+  }
+  h1, h2, h3 { @apply font-display; margin: 0; }
+  p { margin: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+  :focus-visible { outline: 3px solid #2f9484; outline-offset: 2px; border-radius: 6px; }
+  input::placeholder, textarea::placeholder { color: #8a9b97; }
+  ::selection { background: #c9eae2; color: #10312c; }
+}
+
+@layer components {
+  /* ---- buttons: one tall primary, quiet others */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 font-semibold text-base transition-colors;
+    min-height: 52px; line-height: 1.2;
+  }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn-primary { @apply bg-teal text-white; }
+  .btn-primary:active:not(:disabled) { @apply bg-teal-deep; }
+  .btn-quiet { @apply bg-white text-ink border border-line; }
+  .btn-quiet:active:not(:disabled) { @apply bg-bench; }
+  .btn-soft { @apply bg-teal-soft text-teal-deep; }
+  .btn-soft:active:not(:disabled) { background: #c7e1db; }
+  .btn-alert { @apply bg-alert text-white; }
+  .btn-alert:active:not(:disabled) { background: #9c2a22; }
+  .btn-small { min-height: 40px; @apply rounded-xl px-3.5 text-sm; }
+  .btn-block { @apply w-full; }
+
+  /* ---- form fields */
+  .field { @apply block; }
+  .field > span { @apply mb-1.5 block text-sm font-semibold text-ink; }
+  .field > small { @apply mt-1.5 block text-xs text-mute; }
+  .input {
+    @apply w-full rounded-2xl border border-line bg-white px-4 text-base text-ink;
+    min-height: 52px; outline: none; -webkit-appearance: none; appearance: none;
+  }
+  textarea.input { @apply py-3.5; min-height: 112px; resize: none; }
+  select.input {
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%235b6f6b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center;
+  }
+  .input:focus { @apply border-teal; box-shadow: 0 0 0 3px #0e5b5222; }
+  .input[aria-invalid='true'] { @apply border-alert; }
+
+  /* ---- a chip that can be chosen */
+  .chip {
+    @apply inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink;
+    min-height: 40px;
+  }
+  .chip[aria-pressed='true'], .chip[aria-selected='true'] { @apply border-teal bg-teal text-white; }
+
+  /* ---- the receipt stub ("talão") the shop hands over with a repair or an order */
+  .ticket { @apply relative rounded-tile bg-white; border: 1px solid theme('colors.line'); }
+  .ticket-cut { @apply relative mx-4; border-top: 2px dashed theme('colors.line'); }
+  .ticket-cut::before, .ticket-cut::after {
+    content: ''; position: absolute; top: -10px; width: 18px; height: 18px; border-radius: 50%;
+    background: theme('colors.paper'); border: 1px solid theme('colors.line');
+  }
+  .ticket-cut::before { left: -26px; clip-path: inset(0 0 0 50%); }
+  .ticket-cut::after { right: -26px; clip-path: inset(0 50% 0 0); }
+
+  /* ---- progress drawn like a circuit trace: pads joined by a track (as in the Glenntek logo) */
+  .trace { @apply flex items-center; }
+  .trace-pad { @apply shrink-0 rounded-full; width: 14px; height: 14px; border: 2.5px solid theme('colors.line'); background: #fff; }
+  .trace-pad[data-state='done'] { border-color: theme('colors.teal.DEFAULT'); background: theme('colors.teal.DEFAULT'); }
+  .trace-pad[data-state='now'] { border-color: theme('colors.teal.DEFAULT'); box-shadow: 0 0 0 4px #0e5b5226; }
+  .trace-track { @apply grow; height: 2.5px; background: theme('colors.line'); }
+  .trace-track[data-state='done'] { background: theme('colors.teal.DEFAULT'); }
+
+  /* ---- a device shown as layers that slide apart, exactly as on the website's repair bench */
+  .dv { position: relative; width: 100%; aspect-ratio: 1; }
+  .dv-layer {
+    position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: contain;
+    transform: translate3d(var(--x, 0), var(--y, 0), 0); opacity: var(--o, 1);
+    transition: transform .9s cubic-bezier(.2, .8, .2, 1), opacity .45s ease; pointer-events: none; user-select: none;
+  }
+
+  .hairline { border-top: 1px solid theme('colors.line'); }
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .num { font-family: Manrope, sans-serif; font-variant-numeric: tabular-nums; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}

@@ -1,0 +1,57 @@
+# Compiles the iPhone app on a Mac at GitHub, for the simulator and without signing. It answers one question:
+# "does the Swift code build?" The app for a real iPhone or for the App Store is made in Xcode on a Mac,
+# signed with your Apple developer account (mobile/docs/SETUP.md).
+name: App - iPhone (compile check)
+
+# It starts by itself only when the iPhone code changes; any other time, start it by hand (Run workflow).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths: ['mobile/native-ios/**', 'mobile/scripts/apply-ios.cjs', '.github/workflows/app-ios.yml']
+  pull_request:
+    paths: ['mobile/native-ios/**', 'mobile/scripts/apply-ios.cjs', '.github/workflows/app-ios.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Capacitor 8 needs Xcode 26 or newer. This image has Xcode 26 as its default.
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      VITE_API_URL: ${{ vars.APP_API_URL || 'https://glenntek.pt' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Build the web part of the app
+        run: npx vite build
+
+      - name: Generate the Xcode project and add the app's own code
+        run: |
+          npx cap add ios
+          node scripts/apply-ios.cjs
+
+      - name: Xcode version and what the project contains
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project ios/App/App.xcodeproj
+
+      - name: Compile for the simulator
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build

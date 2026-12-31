@@ -1,0 +1,4 @@
+# Only for running the tests in backend/tests/test_app_*.py
+-r requirements.txt
+pytest-xdist>=3.5
+mongomock-motor>=0.0.34
